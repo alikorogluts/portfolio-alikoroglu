@@ -1,8 +1,8 @@
-# Ali Koroglu Portfolio & CMS
+# Ali Köroğlu Portfolio & CMS
 
-A modern personal portfolio and admin-managed CMS built with Next.js 16, TypeScript, PostgreSQL, Prisma, and Vercel. This project is designed as a production-grade portfolio system: the public website is backed by editable CMS content, while the admin panel manages portfolio data, media, messages, security controls, and site settings.
+My Next.js 16 portfolio uses PostgreSQL and Prisma to serve editable projects, media and site settings. The admin dashboard manages content, contact messages and account security.
 
-The project demonstrates full-stack development, database design, authentication, security, CMS architecture, and a deployment workflow suitable for a real personal brand website.
+For the separate portfolio assistant dataset, see [dataset preparation](data/portfolio-assistant/README.md). Run `pnpm assistant:validate` to check the examples without regenerating them.
 
 ## Live Demo / Links
 
@@ -198,10 +198,12 @@ NEXT_PUBLIC_UMAMI_SCRIPT_URL="https://analytics.example.com/script.js"
 
 ## Getting Started
 
+Use Node.js 22.12 or later and pnpm 10.28.0. Configure a separate PostgreSQL development database before the install step, which runs Prisma Client generation.
+
 Install dependencies:
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 Generate Prisma Client:
@@ -299,7 +301,7 @@ This project is currently for personal portfolio and educational purposes.
 
 ## Author
 
-Ali Koroglu
+Ali Köroğlu
 
 - GitHub: https://github.com/alikorogluts
 - LinkedIn: https://linkedin.com/in/alikorogluts
