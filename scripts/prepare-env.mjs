@@ -17,7 +17,7 @@ const additions=[];
 for(const line of example.split(/\r?\n/)){
   const name=line.split("=")[0];
   if(!/^[A-Z][A-Z_0-9]*=/.test(line)||present.has(name))continue;
-  additions.push(name==="ASSISTANT_SIGNING_SECRET"?name+"="+randomBytes(32).toString("hex"):line);
+  additions.push(["ASSISTANT_SIGNING_SECRET","CRON_SECRET"].includes(name)?name+"="+randomBytes(32).toString("hex"):line);
 }
 const combine=merge && !!local.trim();
 if(combine){

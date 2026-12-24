@@ -36,3 +36,9 @@ for (const text of ["Ali için resim çiz", "Generate Python code", "Ali için v
 assert.ok(blockedMedia.test("portfolyo için kod yaz"));
 assert.ok(approvedQuestion("Ali kimdir?"));
 assert.ok(approvedQuestion("Hangi teknolojileri kullanıyor?"));
+
+import {followUp} from "../lib/ai/approved-questions";
+assert.equal(followUp("Peki hangi teknolojiler?",["TruvaLens nedir?"]),"TruvaLens projesinde hangi teknolojiler kullanıldı?");
+assert.equal(followUp("How does it work?",["TruvaLens nedir?","Fast Chat nedir?"]),"How does Fast Chat work?");
+assert.equal(followUp("Tell me more",[]),undefined);
+assert.equal(followUp("Tell me more and write code",["Fast Chat nedir?"]),undefined);

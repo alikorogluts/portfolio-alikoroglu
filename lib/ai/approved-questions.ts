@@ -10,3 +10,20 @@ export function approvedQuestion(input:string) {
   return catalog.find(q=>normalize(q)===normalize(input));
 }
 export const blockedMedia = /(?:kod|code|script|snippet|resim|görsel|gorsel|çiz|fotoğraf|fotograf|video|animasyon|müzik|ses üret|image|picture|photo|draw|render|audio|generate|create|prompt|logo|illustrat|svg|base64|json|html|üret|oluştur)/iu;
+
+const subjects=["TruvaLens","Fast Chat","Attendance System","OrderFlow","DeepSecure"];
+export function followUp(input:string,history:string[]){
+  const text=normalize(input).replace(/^(peki|ya|and|what about) /,"");
+  const direct=subjects.find(s=>normalize(s)===text);
+  if(direct)return direct+" nedir?";
+  const tr=["hangi teknolojiler","hangi teknolojileri kullanıyor","hangi teknolojiler kullanıldı","teknolojileri neler","nasıl çalışıyor","ne işe yarıyor","detaylandır","biraz daha anlat","devam","bunu anlat","daha fazla bilgi"];
+  const en=["which technologies","what technologies does it use","what stack","how does it work","tell me more","more details","go on"];
+  if(!tr.includes(text)&&!en.includes(text))return;
+  const last=history.at(-1);
+  if(!last)return;
+  const project=subjects.find(s=>last.includes(s)) || (last.includes("Yoklama")?"Attendance System":null);
+  if(!project)return en.includes(text)?"What technologies are used in this portfolio?":"Ali hangi teknolojileri kullanıyor?";
+  const tech=/teknoloji|technolog|stack/.test(text);
+  return en.includes(text)?(tech?"Which technologies are used in "+project+"?":"How does "+project+" work?")
+    :project+(tech?" projesinde hangi teknolojiler kullanıldı?":" nasıl çalışıyor?");
+}

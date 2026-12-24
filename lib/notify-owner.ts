@@ -1,5 +1,6 @@
 import "server-only";
 const events = {
+  weekly:["Haftalık portfolyo raporu","assistant"],
   contact:["Yeni iletişim mesajı","messages"],
   lead:["Yeni asistan iletişim talebi","assistant"],
   password:["Yönetici parolası değiştirildi","security"],
@@ -13,7 +14,7 @@ type EventName=keyof typeof events;
 const last=new Map<EventName,number>();
 
 // No visitor text, credentials or exception details leave the application.
-export async function notifyOwner(event:EventName,recordId?:string){
+export async function notifyOwner(event:EventName,recordId?:string,summary=""){
   if(process.env.OWNER_EMAIL_ENABLED!=="true") return;
   const {RESEND_API_KEY:key,OWNER_EMAIL_FROM:from,OWNER_EMAIL_TO:to}=process.env;
   if(!key||!from||!to){console.warn("[mail] Missing configuration");return;}
@@ -28,9 +29,10 @@ export async function notifyOwner(event:EventName,recordId?:string){
       headers:{Authorization:"Bearer "+key,"Content-Type":"application/json",
         "Idempotency-Key":"portfolio-"+event+"-"+(recordId||hour)},
       body:JSON.stringify({from,to:[to],subject:"Portfolyo · "+subject,
-        text:subject+".\n\nYönetim panelinde incele\n"+site.origin+"/admin/"+path}),
+        text:(summary||subject)+".\n\nYönetim panelinde incele\n"+site.origin+"/admin/"+path}),
     });
     if(!response.ok)throw new Error();
     if(!recordId)last.set(event,hour);
+    return true;
   }catch{console.warn("[mail] Delivery failed",event);}
 }

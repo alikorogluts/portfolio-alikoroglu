@@ -353,3 +353,26 @@ model AssistantLead {
 
   @@index([createdAt])
 }
+
+model AssistantOptions {
+  id Int @id
+  revision Int @default(0)
+  daily Int
+  rpm Int
+  visitor Int
+  rules String
+  replies String?
+}
+
+model AssistantCache {
+  key String @id
+  answer String
+  expires DateTime
+  @@index([expires])
+}
+
+model PortfolioVisit {
+  key String @id
+  seenAt DateTime @default(now())
+  @@index([seenAt])
+}

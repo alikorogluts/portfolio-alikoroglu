@@ -1,3 +1,4 @@
+import {WeeklyVisit} from "@/components/weekly-visit";
 import { AssistantChatWidget } from "@/components/assistant/AssistantChatWidget";
 import { assistantEnabled } from "@/lib/ai/assistant-control";
 import { Navigation } from "@/components/landing/navigation";
@@ -69,6 +70,7 @@ export default async function Home() {
 
   return (
     <main className="relative min-h-screen overflow-x-hidden">
+      {settings.analyticsEnabled&&<WeeklyVisit/>}
       <Navigation profile={profile} settings={settings} />
       <HeroSection profile={profile} hero={hero} settings={settings} />
       <FeaturesSection />

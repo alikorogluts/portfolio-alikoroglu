@@ -66,7 +66,7 @@ export function CtaSection({ profile: profileData, settings }: { profile: Profil
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        ...values,
+        ...values,website:formData.get("website"),
       }),
     });
 
@@ -162,6 +162,7 @@ export function CtaSection({ profile: profileData, settings }: { profile: Profil
                   onSubmit={handleSubmit}
                   className="relative overflow-hidden border border-foreground/10 bg-foreground/[0.025] p-6 lg:p-8"
                 >
+                  <input name="website" hidden autoComplete="off" tabIndex={-1}/>
                   <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-[#eca8d6]/10 blur-[70px]" />
                   <div className="relative grid gap-4">
                     <div className="grid gap-4 sm:grid-cols-2">

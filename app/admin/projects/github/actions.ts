@@ -34,10 +34,34 @@ export async function saveImport(form:FormData){
       await tx.adminAuditLog.create({data:{userId:user.id,entityType:"PortfolioProject",entityId:project.id,
         action:existing?"PROJECT_UPDATED":"PROJECT_CREATED",summary:"GitHub import: "+slug,
         beforeJson:existing?{title:existing.title,description:existing.description,stack:existing.stack,githubUrl:existing.githubUrl}:undefined,
-        afterJson:data}});
+        afterJson:{...data,version:project.updatedAt.toISOString()}}});
       return project.id;
     },{isolationLevel:"Serializable"});
   }catch{redirect(path+"?error=conflict");}
   revalidatePath("/");revalidatePath("/admin/projects");
   redirect("/admin/projects/"+projectId+"/edit");
+}
+
+const snapshot=z.object({title:z.string(),description:z.string(),stack:z.string().nullable(),githubUrl:z.string().nullable()});
+export async function undoImport(form:FormData){
+  const user=await requireAdmin();
+  if(!["OWNER","ADMIN"].includes(user.role))redirect("/admin");
+  try{
+    await prisma.$transaction(async tx=>{
+      const log=await tx.adminAuditLog.findFirstOrThrow({where:{id:String(form.get("log")),entityType:"PortfolioProject",
+        action:"PROJECT_UPDATED",summary:{startsWith:"GitHub import: "}}});
+      const id=log.entityId;
+      if(!id)throw new Error("Missing project");
+      const data=snapshot.parse(log.beforeJson);
+      const {version,...expected}=snapshot.extend({version:z.string()}).parse(log.afterJson);
+      const current=await tx.portfolioProject.findUniqueOrThrow({where:{id}});
+      if(current.updatedAt.toISOString()!==version||JSON.stringify(snapshot.parse(current))!==JSON.stringify(expected))throw new Error("Stale");
+      if(data.githubUrl && await tx.portfolioProject.findFirst({where:{id:{not:id},githubUrl:{equals:data.githubUrl,mode:"insensitive"}}}))throw new Error("Duplicate");
+      await tx.portfolioProject.update({where:{id,updatedAt:current.updatedAt},data});
+      await tx.adminAuditLog.create({data:{userId:user.id,entityId:id,entityType:"PortfolioProject",action:"PROJECT_UPDATED",
+        summary:"Reverted GitHub update "+log.id,beforeJson:expected,afterJson:data}});
+    },{isolationLevel:"Serializable"});
+  }catch{redirect(path+"?error=conflict");}
+  for(const p of ["/","/admin/projects",path])revalidatePath(p);
+  redirect(path+"?restored=1");
 }

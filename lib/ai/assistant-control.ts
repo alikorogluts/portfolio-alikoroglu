@@ -5,6 +5,9 @@ import { PUBLIC_DETAIL_LABELS, type Assessment } from "./assistant-policy";
 
 export const assistantEnabled = () => process.env.ASSISTANT_ENABLED === "true" || (process.env.NODE_ENV === "development" && process.env.ASSISTANT_ENABLED !== "false");
 
+export function spam(text:string){
+  return (text.match(/https?:\/\/|www\./gi)?.length??0)>2 || /(.)\1{15,}/u.test(text);
+}
 export class RateLimitError extends Error {
   constructor() { super("Assistant quota reached"); }
 }
@@ -37,14 +40,15 @@ export function pacificDay() {
 }
 type Bucket = [string, number];
 
-export async function reserveQuota(headers: Headers, kind: "request" | "gemini" | "private" | "lead") {
+export async function reserveQuota(headers: Headers, kind: "request" | "gemini" | "private" | "lead" | "contact", limits={daily:dailyLimit(),rpm:3,visitor:6}) {
   const minute = Math.floor(Date.now() / 60000);
   const day = pacificDay();
   const visitor = clientIdentity(headers);
   const buckets: Bucket[] = kind === "gemini" ? [
-    ["gemini:day:" + day, dailyLimit()], ["gemini:minute:" + minute, 3],
-    ["gemini:visitor:" + day + ":" + visitor, 6],
+    ["gemini:day:" + day, Math.min(limits.daily,dailyLimit())], ["gemini:minute:" + minute, limits.rpm],
+    ["gemini:visitor:" + day + ":" + visitor, limits.visitor],
   ] : kind === "private" ? [["private:day:" + day + ":" + visitor, 5]]
+    : kind === "contact" ? [["contact:day:"+day+":"+visitor, 5],["contact:global:"+day,60]]
     : kind === "lead" ? [["lead:global:" + day, 30], ["lead:day:" + day + ":" + visitor, 3]]
     : [["request:global-minute:" + minute, 20], ["request:global-day:" + day, 300], ["request:minute:" + minute + ":" + visitor, 8], ["request:day:" + day + ":" + visitor, 40]];
   // Atomic conditional increments; if any bucket is exhausted, roll back all increments.
@@ -59,9 +63,9 @@ export async function reserveQuota(headers: Headers, kind: "request" | "gemini" 
     }
   });
 }
-type Evidence = Assessment & { session: string; exp: number };
-export function createEvidence(session: string, assessment: Assessment) {
-  const payload = Buffer.from(JSON.stringify({...assessment,session,exp:Date.now()+30*60*1000})).toString("base64url");
+type Evidence = Assessment & { canonical?:string; session: string; exp: number };
+export function createEvidence(session: string, assessment: Assessment,canonical?:string) {
+  const payload = Buffer.from(JSON.stringify({...assessment,canonical,session,exp:Date.now()+30*60*1000})).toString("base64url");
   return payload + "." + sign("evidence:" + payload);
 }
 export function verifyEvidence(session: string, token: string): Evidence | null {
@@ -74,9 +78,9 @@ export function verifyEvidence(session: string, token: string): Evidence | null 
     return claim;
   } catch { return null; }
 }
-export function privateReply(question: string, previousIndex: unknown) {
+export function privateReply(question: string, previousIndex: unknown, override?:string) {
   const hash = process.env.ASSISTANT_PRIVATE_CODE_HASH?.trim().toLowerCase();
-  const raw = process.env.ASSISTANT_PRIVATE_REPLIES_JSON;
+  const raw = override ?? process.env.ASSISTANT_PRIVATE_REPLIES_JSON;
   const code = question.slice(question.indexOf(":")+1).trim();
   if (!hash || !raw || !/^[a-f0-9]{64}$/.test(hash) || code.length < 16 || !safeEqual(createHash("sha256").update(code).digest("hex"),hash)) return null;
   try {

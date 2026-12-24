@@ -4,11 +4,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSiteSettings } from "@/lib/portfolio-data";
-import { assistantEnabled, RateLimitError, readLimitedBody, reserveQuota, sessionIdentity, verifyEvidence } from "@/lib/ai/assistant-control";
+import { spam, assistantEnabled, RateLimitError, readLimitedBody, reserveQuota, sessionIdentity, verifyEvidence } from "@/lib/ai/assistant-control";
 
 export const runtime = "nodejs";
 
 const schema = z.object({
+  website:z.literal("").nullish(),
   sessionId: z.string().regex(/^[a-zA-Z0-9-]{16,64}$/),
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().email().max(180),
@@ -28,6 +29,7 @@ export async function POST(request: NextRequest) {
   const validated=schema.safeParse(data);
   if (!validated.success) return error("Bilgileri ve paylaşım onayını kontrol et.",400);
   const {sessionId,name,email,note,evidence}=validated.data;
+  if(spam(name+" "+note))return error("Geçersiz talep.",400);
   if (/(?:private|özel|ozel)\s*:|AIza[\w-]{20,}|postgres(?:ql)?:\/\/|(?:password|secret|token|api[_ -]?key)\s*[:=]/i.test(note)) return error("Lütfen not alanında gizli bilgi paylaşma.",400);
   try {
     const settings=await getSiteSettings();

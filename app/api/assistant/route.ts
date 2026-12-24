@@ -1,6 +1,9 @@
 import { notifyOwner } from "@/lib/notify-owner";
 import { NextResponse, type NextRequest } from "next/server";
-import { approvedQuestion, blockedMedia } from "@/lib/ai/approved-questions";
+import {createHash} from "node:crypto";
+import {options,restricted,lookup,remember,readReplies} from "@/lib/ai/options";
+import { verifyEvidence } from "@/lib/ai/assistant-control";
+import { followUp, approvedQuestion, blockedMedia } from "@/lib/ai/approved-questions";
 import { getAssistantContext } from "@/lib/ai/assistant-context";
 import { formatAssistantRuntimeContext } from "@/lib/ai/assistant-context-format";
 import { generateGeminiAnswer, GeminiRequestError } from "@/lib/ai/gemini-provider";
@@ -26,9 +29,9 @@ export async function POST(request: NextRequest) {
   if (!assistantEnabled()) return jsonError("Not found",404);
   const origin = request.headers.get("origin");
   if (origin && origin !== request.nextUrl.origin) return jsonError("Invalid origin",403);
-  const rawBody = await readLimitedBody(request,4096);
-  if (!rawBody || rawBody.length > 4096) return jsonError("Geçersiz istek.",400);
-  let body: {question?: unknown; sessionId?: unknown; previousPrivateIndex?: unknown};
+  const rawBody = await readLimitedBody(request,10000);
+  if (!rawBody || rawBody.length > 10000) return jsonError("Geçersiz istek.",400);
+  let body: {question?: unknown; sessionId?: unknown; history?:unknown; language?:unknown; previousPrivateIndex?: unknown};
   try { body = JSON.parse(rawBody); } catch { return jsonError("Geçersiz istek.",400); }
   if (!body || typeof body !== "object") return jsonError("Geçersiz istek.",400);
   const question = typeof body.question === "string" ? body.question.trim() : "";
@@ -38,32 +41,46 @@ export async function POST(request: NextRequest) {
     const settings = await getSiteSettings();
     if (settings.maintenanceMode) return jsonError("Asistan şu anda bakımda.",503);
     await reserveQuota(request.headers,"request");
+    const config=await options();
     // Private messages bypass model, retrieval, lead evidence and all conversation storage.
     if (isPrivateInput(question)) {
       await reserveQuota(request.headers,"private");
-      const response = privateReply(question,body.previousPrivateIndex);
+      const response = privateReply(question,body.previousPrivateIndex,readReplies(config.replies));
       return response ? NextResponse.json({...response,private:true}) : jsonError("Bu isteğe cevap veremiyorum.",400);
     }
-    if (blockedMedia.test(question)) return NextResponse.json({answer:"Kod, görsel veya medya üretemiyorum. Ali’nin projeleri ve deneyimi hakkında yardımcı olabilirim."});
-    const approved = approvedQuestion(question);
+    const en=body.language==="en";
+    const refuse=en?"I can only discuss public portfolio information.":"Yalnızca herkese açık portfolyo bilgilerini paylaşabilirim.";
+    if (blockedMedia.test(question)) return NextResponse.json({answer:en?"I cannot generate code, images or media. Ask about Ali’s work instead.":"Kod, görsel veya medya üretemiyorum. Ali’nin projeleri ve deneyimi hakkında yardımcı olabilirim."});
+
     const reply = safeResponse(question);
     if (isBlockedQuestion(question)) return NextResponse.json({answer:reply});
     const session = sessionIdentity(request.headers,sessionId);
-    const assessment = assessQuestion(question);
-    const evidence = createEvidence(session,assessment);
-    if (!approved) return NextResponse.json({answer:reply || "Şu an belirli portfolyo sorularını yanıtlayabiliyorum. Örneğin “Ali kimdir?” veya “Ali hangi projeler üzerinde çalıştı?” diye sorabilirsin.",evidence});
+    const history=Array.isArray(body.history)?body.history.slice(-4).flatMap(token=>{
+      const claim=typeof token==="string"?verifyEvidence(session,token):null;
+      return claim?.canonical?[claim.canonical]:[];
+    }):[];
+    const approved=followUp(question,history) || approvedQuestion(question);
+    if(restricted(config.rules,question,approved||""))return NextResponse.json({answer:refuse});
+    const assessment = assessQuestion(approved||question);
+    const evidence = createEvidence(session,assessment,approved);
+    if (!approved) return NextResponse.json({answer:reply || (en?"Try asking Who is Ali? or What projects has Ali built?":"Şu an belirli portfolyo sorularını yanıtlayabiliyorum. Örneğin “Ali kimdir?” veya “Ali hangi projeler üzerinde çalıştı?” diye sorabilirsin."),evidence});
     const provider = process.env.ASSISTANT_PROVIDER?.trim() || "gemini";
     if (provider !== "gemini" && !(provider === "local" && process.env.NODE_ENV === "development")) return jsonError("Asistan yapılandırılmamış.",503);
+    const context = sanitizeContext(await getAssistantContext(approved));
+    if(en || body.language==="tr") context.language=en?"en":"tr";
+    const runtimeContext = formatAssistantRuntimeContext(context).slice(0,MAX_CONTEXT_LENGTH);
+    const key=createHash("sha256").update(JSON.stringify([provider,process.env.GEMINI_MODEL,approved,context.language,runtimeContext,config.revision])).digest("hex");
+    const cached=await lookup(key);
+    if(cached && isSafeOutput(cached) && !restricted(config.rules,cached))
+      return NextResponse.json({answer:cached,language:context.language,evidence});
     // Spend one quota unit before the network call; never retry automatically.
     if (provider === "gemini") {
       if (!process.env.GEMINI_API_KEY?.trim()) return jsonError("Asistan henüz yapılandırılmamış.",503);
-      await reserveQuota(request.headers,"gemini").catch(async error=>{
+      await reserveQuota(request.headers,"gemini",config).catch(async error=>{
         if(error instanceof RateLimitError) await notifyOwner("quota");
         throw error;
       });
     }
-    const context = sanitizeContext(await getAssistantContext(approved));
-    const runtimeContext = formatAssistantRuntimeContext(context).slice(0,MAX_CONTEXT_LENGTH);
     const result = provider === "local"
       ? await postToLocalModel(approved,context.language,runtimeContext)
       : await generateGeminiAnswer(approved,context.language,runtimeContext);
@@ -71,6 +88,8 @@ export async function POST(request: NextRequest) {
     if (!isSafeOutput(answer)) return NextResponse.json({answer:context.language === "tr"
       ? "Bu cevabı güvenli biçimde paylaşamıyorum. Ali'nin açık portfolyo bilgileri hakkında farklı bir soru sorabilirsin."
       : "I can't safely share that response. Feel free to ask about another public portfolio topic.", evidence});
+    if(restricted(config.rules,answer))return NextResponse.json({answer:refuse});
+    await remember(key,answer).catch(()=>undefined);
     return NextResponse.json({answer,language:context.language,latencyMs:result.latencyMs,evidence});
   } catch (error) {
     if (error instanceof RateLimitError) return jsonError("Şu anki asistan kullanım sınırına ulaşıldı. Daha sonra tekrar dene veya iletişim formunu kullan.",429);
