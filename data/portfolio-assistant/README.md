@@ -1,65 +1,64 @@
 # Portfolio Assistant Dataset
 
-Bu klasör, Ali Koroglu portföy sitesi için ileride Qwen3-4B-Instruct üzerinde QLoRA fine-tuning denemelerinde kullanılabilecek Türkçe + İngilizce JSONL veri setini içerir. Eğitim bu repoda yapılmaz; yalnızca doğrulanabilir örnek veri hazırlanır.
+This directory contains the initial JSONL dataset for Ali Köroğlu's portfolio website, intended for possible future QLoRA fine-tuning experiments with Qwen3-4B-Instruct. Training is not performed in this repository; its purpose is to prepare verifiable sample data for future experimentation.
 
-## Dosyalar
+## Files
 
-- `train.jsonl`: 105 eğitim örneği (80 Türkçe, 25 İngilizce)
-- `eval.jsonl`: 28 değerlendirme örneği (20 Türkçe, 8 İngilizce)
-- `test_prompts.json`: 47 manuel/regresyon test promptu
-- `dataset-manifest.json`: Sürüm, hedef model, sayılar ve runtime policy
-- `evaluation-cases.json`: Eğitim dışı davranış değerlendirme vakaları
-- `typo-cases.json`: Eğitim dışı typo ve alias regresyon vakaları
-- `source-map.md`: Veri kategorilerinin repo kaynakları ve özellikle eklenmeyen bilgiler
+| File | Purpose |
+| --- | --- |
+| `train.jsonl` | 105 training examples (80 Turkish, 25 English) |
+| `eval.jsonl` | 28 evaluation examples (20 Turkish, 8 English) |
+| `test_prompts.json` | 47 manual and regression test prompts |
+| `dataset-manifest.json` | Version, target model, record counts, and runtime policy |
+| `evaluation-cases.json` | Behavioral evaluation cases excluded from training |
+| `typo-cases.json` | Typo and alias regression cases excluded from training |
+| `source-map.md` | Repository sources for dataset categories and intentionally excluded information |
 
 ## Format
 
-Her satır tek JSON nesnesidir ve `messages` alanında sırasıyla `system`, `user`, `assistant` rolleri bulunur.
+Each line contains a single JSON object with a `messages` field. The messages contain the `system`, `user`, and `assistant` roles, in that order.
 
-## Dil Politikası
+## Language policy
 
-- Kullanıcı Türkçe yazarsa cevap Türkçe olmalıdır.
-- Kullanıcı İngilizce yazarsa cevap İngilizce olmalıdır.
-- İngilizce örnekler yalnızca iki dilli davranış formatını ve güvenli cevap tonunu öğretmek için eklenmiştir.
-- Güncel proje, blog, CMS ve iletişim bilgileri hâlâ runtime retrieval bağlamından gelmelidir; model bunları kalıcı ezber olarak kabul etmemelidir.
+Answer Turkish questions in Turkish and English questions in English. Retrieve current project and contact facts at runtime.
 
-## Kategoriler
+## Categories
 
-- Kimlik
-- Yetenekler
-- Projeler
-- Deneyim
-- Teknik
-- İletişim
-- Bilinmeyen
-- Düzeltme
-- Sınır
-- Güvenlik
-- Özet
-- Test
-- English
+- Identity
+- Skills
+- Projects
+- Experience
+- Technical questions
+- Contact
+- Unknown information
+- Corrections
+- Boundaries
+- Security
+- Summaries
+- Tests
 
-## Doğrulama Sonucu
+## Validation results
 
-Son üretim komutu: `pnpm assistant:generate`
-Son sadece doğrulama komutu: `pnpm assistant:validate`
+Most recent generation command: `pnpm assistant:generate`
 
-- train.jsonl: geçti, 105 geçerli kayıt
-- eval.jsonl: geçti, 28 geçerli kayıt
-- Her satır geçerli JSON olarak parse edildi.
-- Her kayıtta sırasıyla system, user ve assistant rolleri doğrulandı.
-- Boş content alanı bulunmadı.
-- Yinelenen kayıt bulunmadı.
+Most recent validation-only command: `pnpm assistant:validate`
 
-## Gizlilik Notları
+- train.jsonl: passed, with 105 valid records.
+- eval.jsonl: passed, with 28 valid records.
+- Each line was parsed as valid JSON.
+- The system, user, and assistant roles were verified in the correct sequence for every record.
+- No empty content fields were found.
+- No duplicate records were found.
 
-Veri seti telefon, şifre, API key, environment variable değeri, özel bağlantı veya kullanıcı mesajı içermez. İletişim isteyen örnekler doğrudan kişisel bilgi vermek yerine sitenin Contact bölümüne yönlendirme davranışını öğretir.
+## Privacy notes
 
-## Runtime ve Kalite Notları
+The dataset contains no phone numbers, passwords, API keys, environment variable values, private links, or user messages. Examples involving contact requests teach the assistant to direct users to the website's Contact section rather than disclose personal information directly.
 
-- Bu dataset fine-tuning davranışı, güvenli ton ve portföy asistanı sınırları içindir; güncel proje, blog, CMS ve iletişim bilgileri runtime retrieval bağlamından gelmelidir.
-- `evaluation-cases.json` ve `typo-cases.json` eğitim verisi değildir; eğitim öncesi/sonrası kalite kontrol ve regresyon dosyalarıdır.
-- Zemberek şu an projeye eklenmedi.
-- İlk sürümde güvenli normalization ve alias eşleştirme yaklaşımı kullanılır.
-- İleride fuzzy retrieval, PostgreSQL `pg_trgm` veya benzeri arama iyileştirmeleri eklenebilir.
-- `PORTFOLIO_ASSISTANT_SYSTEM_PROMPT` değişirse dataset davranışı değişebileceği için yeni bir dataset sürümü, örneğin v2, değerlendirilmelidir.
+## Runtime and quality considerations
+
+- This dataset is intended to fine-tune behavior, a safe communication tone, and the portfolio assistant's boundaries. Current project, blog, CMS, and contact information should come from the runtime retrieval context.
+- `evaluation-cases.json` and `typo-cases.json` are not training data; they support pre-training and post-training quality assessment and regression testing.
+- Zemberek has not been integrated into the project at this stage.
+- The initial version uses safe normalization and alias matching.
+- Future improvements could include fuzzy retrieval, PostgreSQL `pg_trgm`, or similar search enhancements.
+- If `PORTFOLIO_ASSISTANT_SYSTEM_PROMPT` changes, the dataset's expected behavior may change as well. Consider a new dataset version, such as v2, and reevaluate the corresponding validation cases.
