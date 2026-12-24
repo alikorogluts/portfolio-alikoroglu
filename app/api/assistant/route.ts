@@ -8,7 +8,7 @@ import { getAssistantContext } from "@/lib/ai/assistant-context";
 import { formatAssistantRuntimeContext } from "@/lib/ai/assistant-context-format";
 import { generateGeminiAnswer, GeminiRequestError } from "@/lib/ai/gemini-provider";
 import { assistantEnabled, createEvidence, privateReply, RateLimitError, readLimitedBody, reserveQuota, sessionIdentity } from "@/lib/ai/assistant-control";
-import { assessQuestion, isBlockedQuestion, isPrivateInput, isSafeOutput, MAX_CONTEXT_LENGTH, MAX_QUESTION_LENGTH, safeResponse, sanitizeContext } from "@/lib/ai/assistant-policy";
+import { assessQuestion, isBlockedQuestion, isPrivateInput, isSafeOutput, MAX_CONTEXT_LENGTH, MAX_QUESTION_LENGTH, safeResponse, sanitizeContext, questionLanguage } from "@/lib/ai/assistant-policy";
 import { getSiteSettings } from "@/lib/portfolio-data";
 
 export const runtime = "nodejs";
@@ -48,7 +48,8 @@ export async function POST(request: NextRequest) {
       const response = privateReply(question,body.previousPrivateIndex,readReplies(config.replies));
       return response ? NextResponse.json({...response,private:true}) : jsonError("Bu isteğe cevap veremiyorum.",400);
     }
-    const en=body.language==="en";
+    const language=body.language==="en" || body.language==="tr" ? body.language : questionLanguage(question);
+    const en=language==="en";
     const refuse=en?"I can only discuss public portfolio information.":"Yalnızca herkese açık portfolyo bilgilerini paylaşabilirim.";
     if (blockedMedia.test(question)) return NextResponse.json({answer:en?"I cannot generate code, images or media. Ask about Ali’s work instead.":"Kod, görsel veya medya üretemiyorum. Ali’nin projeleri ve deneyimi hakkında yardımcı olabilirim."});
 
@@ -67,7 +68,7 @@ export async function POST(request: NextRequest) {
     const provider = process.env.ASSISTANT_PROVIDER?.trim() || "gemini";
     if (provider !== "gemini" && !(provider === "local" && process.env.NODE_ENV === "development")) return jsonError("Asistan yapılandırılmamış.",503);
     const context = sanitizeContext(await getAssistantContext(approved));
-    if(en || body.language==="tr") context.language=en?"en":"tr";
+    context.language=language;
     const runtimeContext = formatAssistantRuntimeContext(context).slice(0,MAX_CONTEXT_LENGTH);
     const key=createHash("sha256").update(JSON.stringify([provider,process.env.GEMINI_MODEL,approved,context.language,runtimeContext,config.revision])).digest("hex");
     const cached=await lookup(key);

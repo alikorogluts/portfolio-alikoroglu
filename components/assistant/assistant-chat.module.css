@@ -1,0 +1,125 @@
+.panel {
+  background: var(--card);
+  color: var(--foreground);
+  animation: panel-enter 220ms cubic-bezier(.2, .8, .2, 1) both;
+  box-shadow: 0 28px 90px -24px rgb(0 0 0 / .85), 0 0 0 1px rgb(255 255 255 / .035);
+  overscroll-behavior: contain;
+}
+.scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / .15) transparent;
+  overscroll-behavior: contain;
+}
+.pet {
+  --pet-size: 36px;
+  display: inline-flex;
+  position: relative;
+  flex: none;
+  width: var(--pet-size);
+  height: var(--pet-size);
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+}
+.pet[data-size="large"] {
+  --pet-size: 88px;
+}
+.petBody {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 79%;
+  height: 70%;
+  border-radius: 48% 48% 44% 44% / 55% 55% 43% 43%;
+  background: linear-gradient(150deg, #fbfaf8 8%, #ecebe8 45%, #b3b4b8 100%);
+  box-shadow: inset 0 -1px 1px rgb(0 0 0 / .3), inset 0 1px 1px rgb(255 255 255 / .85), 0 3px 8px rgb(0 0 0 / .25);
+}
+.petShadow {
+  position: absolute;
+  bottom: 5%;
+  width: 65%;
+  height: 12%;
+  border-radius: 50%;
+  background: rgb(0 0 0 / .45);
+  filter: blur(2px);
+}
+.petFace {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--pet-size) * .115);
+  width: 71%;
+  height: 43%;
+  margin-top: -5%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2a2b2e, #151618);
+  box-shadow: inset 0 1px 1px rgb(0 0 0 / .7), 0 1px 0 rgb(255 255 255 / .65);
+}
+.petEye {
+  display: block;
+  height: calc(var(--pet-size) * .085);
+  width: calc(var(--pet-size) * .055);
+  border-radius: 999px;
+  background: #f5f4ef;
+  box-shadow: 0 0 3px rgb(255 255 255 / .25);
+}
+.petSmile {
+  position: absolute;
+  bottom: 13%;
+  width: 13%;
+  height: 10%;
+  border-bottom: 1px solid #67686b;
+  border-radius: 50%;
+}
+.pet[data-animate="true"] .petBody {
+  animation: pet-hello 1.9s cubic-bezier(.35,.05,.3,1) both;
+}
+.pet[data-animate="true"] .petEye {
+  animation: pet-blink 1.9s ease both;
+}
+.pet[data-state="thinking"] .petEye {
+  height: calc(var(--pet-size) * .045);
+  width: calc(var(--pet-size) * .045);
+}
+.message {
+  animation: message-enter 180ms ease-out both;
+}
+.thinkingDot {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .32;
+  animation: think 1.25s ease-in-out infinite;
+}
+.thinkingDot:nth-child(2) { animation-delay: 140ms; }
+.thinkingDot:nth-child(3) { animation-delay: 280ms; }
+
+@keyframes panel-enter {
+  from { opacity: 0; transform: translateY(12px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes message-enter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pet-hello {
+  0%,100% { transform: translateY(0); }
+  30%,60% { transform: translateY(-4px); }
+  45% { transform: translateY(-1px); }
+}
+@keyframes pet-blink {
+  0%, 39%, 51%, 100% { transform: scaleY(1); }
+  45% { transform: scaleY(.14); }
+}
+@keyframes think {
+  0%, 70%, 100% { opacity: .28; transform: scale(.83); }
+  35% { opacity: .95; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel, .message, .petBody, .petEye, .thinkingDot {
+    animation: none !important;
+  }
+  .thinkingDot { opacity: .7; }
+}

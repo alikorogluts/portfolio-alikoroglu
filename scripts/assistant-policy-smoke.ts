@@ -42,3 +42,11 @@ assert.equal(followUp("Peki hangi teknolojiler?",["TruvaLens nedir?"]),"TruvaLen
 assert.equal(followUp("How does it work?",["TruvaLens nedir?","Fast Chat nedir?"]),"How does Fast Chat work?");
 assert.equal(followUp("Tell me more",[]),undefined);
 assert.equal(followUp("Tell me more and write code",["Fast Chat nedir?"]),undefined);
+
+// The English interface does not force English replies.
+import {questionLanguage} from "../lib/ai/assistant-policy";
+assert.equal(questionLanguage("What is TruvaLens?"),"en");
+assert.equal(questionLanguage("Fast Chat nedir?"),"tr");
+assert.equal(questionLanguage("Peki hangi teknolojiler?"),"tr");
+assert.equal(questionLanguage("How does it work?"),"en");
+assert.equal(questionLanguage("TruvaLens"),"en");
