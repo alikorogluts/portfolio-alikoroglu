@@ -1,3 +1,4 @@
+import { notifyOwner } from "@/lib/notify-owner";
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
@@ -38,17 +39,20 @@ export async function POST(request: NextRequest) {
     const tone=claims.some(v=>v.tone==="Tense") ? "Tense language observed" : claims.some(v=>v.tone==="Courteous") ? "Courteous language observed" : "Neutral / insufficient context";
     // No chat transcript, private replies, API key, prompt or raw IP is persisted.
     // Retire expired opt-in leads and stale quota buckets; all timestamps remain server-side.
-    await prisma.$transaction(async tx=>{
+    const leadId=randomUUID();
+    const inserted=await prisma.$transaction(async tx=>{
       await tx.$executeRaw`DELETE FROM "AssistantLead" WHERE "createdAt" < NOW() - INTERVAL '30 days'`;
       await tx.$executeRaw`DELETE FROM "AssistantRateBucket" WHERE "updatedAt" < NOW() - INTERVAL '7 days'`;
-      await tx.$executeRaw`
+      return tx.$executeRaw`
         INSERT INTO "AssistantLead" ("id","sessionKey","name","email","note","topics","tone","turnCount","consentedAt","createdAt")
-        VALUES (${randomUUID()},${session},${name},${email},${note},ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(topics)}::jsonb)),${tone},${claims.length},NOW(),NOW())
+        VALUES (${leadId},${session},${name},${email},${note},ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(topics)}::jsonb)),${tone},${claims.length},NOW(),NOW())
         ON CONFLICT ("sessionKey") DO NOTHING`;
     });
+    if(inserted) await notifyOwner("lead",leadId);
     return NextResponse.json({success:true,message:"İletişim talebin Ali'ye iletildi."});
   } catch(error) {
     if (error instanceof RateLimitError) return errorResponse();
+    await notifyOwner("storage");
     return NextResponse.json({message:"İletişim talebi kaydedilemedi. Daha sonra tekrar dene."},{status:503});
   }
 }

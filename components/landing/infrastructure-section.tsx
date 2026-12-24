@@ -40,7 +40,7 @@ export function InfrastructureSection({ projects: projectItems }: { projects: Pr
   const spotlightSubtitle = spotlightProject?.spotlightSubtitle || spotlightProject?.label || "spotlight.";
   const spotlightDescription = spotlightProject?.spotlightDescription || spotlightProject?.description;
   const spotlightImage = spotlightProject?.spotlightImageUrl || spotlightProject?.coverImageUrl;
-  const spotlightMetricValue = spotlightProject?.spotlightMetricValue || spotlightProject?.metric || "ML";
+  const spotlightMetricValue = spotlightProject?.spotlightMetricValue || spotlightProject?.metric || "Project";
   const spotlightMetricLabel = spotlightProject?.spotlightMetricLabel || "spotlight";
 
   useEffect(() => {
@@ -192,21 +192,12 @@ export function InfrastructureSection({ projects: projectItems }: { projects: Pr
             </div>
           </div>
 
-          {/* Stacked stat cards */}
           <div className="flex flex-col gap-6">
-            <div className={`p-8 border border-foreground/10 bg-foreground/[0.02] transition-all duration-700 delay-100 ${
-              isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
-            }`}>
-              <span className="text-5xl lg:text-6xl font-display">CNN</span>
-              <span className="block text-sm text-muted-foreground mt-2">confidence scoring</span>
-            </div>
-            
-            <div className={`p-8 border border-foreground/10 bg-foreground/[0.02] transition-all duration-700 delay-200 ${
-              isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
-            }`}>
-              <span className="text-5xl lg:text-6xl font-display">FFT</span>
-              <span className="block text-sm text-muted-foreground mt-2">anomaly detection</span>
-            </div>
+            {spotlightProject.stack.split(/[|,•]/).map(item=>item.trim()).filter(Boolean).slice(0,2).map((item,index)=>(
+              <div key={index} className="flex flex-1 items-center break-words border border-foreground/10 bg-foreground/[0.02] p-8 font-display text-4xl">
+                {item}
+              </div>
+            ))}
           </div>
         </div>
         ) : null}

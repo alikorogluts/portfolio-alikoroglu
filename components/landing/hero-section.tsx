@@ -285,7 +285,7 @@ export function HeroSection({
       >
         <div className="max-w-[1400px] mx-auto flex flex-wrap items-start gap-8 lg:gap-20">
           {[
-            { value: hero?.currentBuilding ?? "DeepSecure", label: "currently building" },
+            { value: hero?.currentBuilding ?? "TruvaLens", label: "currently building" },
             { value: "6th", label: "Teknofest 2024 in Turkey" },
             { value: "2", label: "industry internships" },
           ].map((stat) => (

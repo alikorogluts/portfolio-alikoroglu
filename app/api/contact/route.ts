@@ -1,3 +1,4 @@
+import { notifyOwner } from "@/lib/notify-owner";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
@@ -49,16 +50,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await prisma.contactMessage.create({
+    const saved = await prisma.contactMessage.create({
       data: {
         ...parsed.data,
         subject: parsed.data.subject?.trim() || "Portfolio contact",
       },
     });
 
+    await notifyOwner("contact",saved.id);
     return NextResponse.json({ success: true, message: "Message sent successfully." });
-  } catch (error) {
-    console.error("[contact] Failed to save contact message.", error);
+  } catch {
+    await notifyOwner("storage");
     return NextResponse.json({ success: false, message: "Could not send your message." }, { status: 500 });
   }
 }

@@ -7,9 +7,12 @@ export type PortfolioEntity = {
 
 export const PORTFOLIO_ENTITIES: PortfolioEntity[] = [
   {
-    canonical: "DeepSecure",
-    aliases: ["deepsecure", "deep secure", "deepsecur", "depsecur", "dep secure", "deepfake project", "ai vs real"],
+    canonical: "TruvaLens",
+    aliases: ["truvalens", "truva lens", "deepsecure", "deep secure", "deepsecur", "depsecur", "dep secure", "deepfake project", "ai vs real"],
     category: "project",
+  },
+  {
+    canonical: "Fast Chat", aliases: ["fast chat", "fastchat", "chat app"], category: "project",
   },
   {
     canonical: "Habit Tracker",

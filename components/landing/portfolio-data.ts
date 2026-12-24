@@ -1,7 +1,7 @@
 export const profile = {
   name: "Ali Koroglu",
   role: "Full-Stack & Mobile Developer",
-  subtitle: "Computer Engineering Senior",
+  subtitle: "Computer Engineering Graduate",
   location: "Trabzon, Turkey",
   email: "alikorogluts@gmail.com",
   phone: "+90 546 903 6317",
@@ -10,9 +10,9 @@ export const profile = {
   grit: "https://grit.com.tr",
   cv: "/Ali_Koroglu_CV_ATS.pdf",
   summary:
-    "Senior computer engineering student building production-grade distributed systems with .NET, React, Flutter, and Python ML.",
+    "Computer engineering graduate building distributed systems with .NET, React, Flutter, and Python ML.",
   stackLine: ".NET • Next.js • React • Flutter • Python ML • RabbitMQ • PostgreSQL",
-  availability: "Available for Internship / Backend / Full-Stack Opportunities",
+  availability: "Open to backend and full-stack opportunities",
 };
 
 export const strengths = [
@@ -34,7 +34,7 @@ export const strengths = [
     number: "03",
     title: "ML & computer vision",
     description:
-      "Works with Python, OpenCV, CNN scoring, ELA, FFT anomaly detection, GradCAM visualization, and risk-analysis pipelines.",
+      "Works with Python, OpenCV, CNN scoring, ELA, FFT anomaly detection, SwinV2 inference, and risk-analysis pipelines.",
     stats: { value: "Python", label: "ML pipeline" },
   },
   {
@@ -72,12 +72,21 @@ export const experience = [
 
 export const projects = [
   {
-    name: "DeepSecure",
+    name: "TruvaLens",
+    githubUrl: "https://github.com/alikorogluts/truvalens-web",
     label: "Graduation Project · 2025 - 2026",
     description:
-      "Distributed deepfake detection platform using Next.js 14, .NET Web API, Python ML Worker, RabbitMQ, Clean Architecture, CNN, ELA, FFT, and GradCAM.",
-    stack: "Next.js 14 | TypeScript | .NET Web API | Python | CNN | ELA | FFT | GradCAM | RabbitMQ | Clean Architecture",
+      "Image analysis platform connecting a Next.js interface, an ASP.NET Core API and a Python worker through RabbitMQ. The worker runs SwinV2 inference and image forensics.",
+    stack: "Next.js | TypeScript | ASP.NET Core | Python | SwinV2 | RabbitMQ | PostgreSQL",
     metric: "Distributed ML platform",
+  },
+  {
+    name: "Fast Chat",
+    githubUrl: "https://github.com/alikorogluts/fast-chat",
+    label: "Real-time messaging",
+    description: "Messaging and file sharing with a React client and an ASP.NET Core backend.",
+    stack: "React | TypeScript | ASP.NET Core | SignalR | SQL Server",
+    metric: "Real-time communication",
   },
   {
     name: "Habit Tracker",
@@ -97,6 +106,7 @@ export const projects = [
   },
   {
     name: "Attendance Tracking System",
+    githubUrl: "https://github.com/alikorogluts/attendance-system",
     label: "2024",
     description:
       "Dual-platform attendance system with ASP.NET Core MVC web app, Flutter mobile app, Firebase push notifications, Entity Framework, and SignalR.",
@@ -116,7 +126,7 @@ export const projects = [
 export const highlights = [
   { value: "6th", label: "Teknofest 2024", sublabel: "Rockfall Early Warning System" },
   { value: "2", label: "Industry internships", sublabel: "Ziraat Technology and Halkbank" },
-  { value: "5", label: "Featured projects", sublabel: "Distributed, real-time, ML, and mobile systems" },
+  { value: "6", label: "Featured projects", sublabel: "Distributed, real-time, ML, and mobile systems" },
 ];
 
 export const skillGroups = [
@@ -125,7 +135,7 @@ export const skillGroups = [
   { name: "Frontend", category: "UI", items: ["React", "Next.js", "TypeScript", "HTML", "CSS", "Tailwind CSS", "Bootstrap"] },
   { name: "Mobile", category: "App", items: ["Flutter"] },
   { name: "Infrastructure & Data", category: "Ops", items: ["RabbitMQ", "Docker", "Git", "GitHub", "SQL Server", "PostgreSQL", "Supabase", "Firebase"] },
-  { name: "ML / Computer Vision", category: "ML", items: ["Python", "OpenCV", "CNN", "ELA", "FFT", "GradCAM"] },
+  { name: "ML / Computer Vision", category: "ML", items: ["Python", "OpenCV", "CNN", "ELA", "FFT", "SwinV2"] },
 ];
 
 export const principles = [

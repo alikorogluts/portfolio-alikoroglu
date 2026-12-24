@@ -26,7 +26,7 @@ export default async function AdminProjectsPage({ searchParams }: AdminProjectsP
       <AdminFeedback message={success} />
       <AdminFeedback message={error} type="error" />
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-white/45">{projects.length} project records</p>
+        <div className="flex gap-4 text-sm"><span className="text-white/45">{projects.length} project records</span><Link href="/admin/projects/github" prefetch={false} className="text-emerald-200">Import from GitHub</Link></div>
         <Button asChild className="bg-white text-black hover:bg-white/85">
           <Link href="/admin/projects/new">
             <Plus className="mr-2 h-4 w-4" />

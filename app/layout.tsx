@@ -25,7 +25,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: 'Ali Koroglu - Full-Stack & Mobile Developer',
-  description: 'Portfolio of Ali Koroglu, a computer engineering senior building .NET, Next.js, Flutter, and Python ML systems.',
+  description: 'Portfolio of Ali Koroglu, a computer engineering graduate building .NET, Next.js, Flutter, and Python ML systems.',
   generator: 'v0.app',
 }
 

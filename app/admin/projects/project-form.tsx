@@ -23,14 +23,14 @@ export function ProjectForm({ action, project, submitLabel, mediaAssets = [] }: 
           <Label htmlFor="title" className="text-white/65">
             Title
           </Label>
-          <Input id="title" name="title" defaultValue={project?.title} required placeholder="DeepSecure" className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
+          <Input id="title" name="title" defaultValue={project?.title} required placeholder="TruvaLens" className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
           <FieldDescription>Public project name shown on cards and detail areas.</FieldDescription>
         </div>
         <div className="space-y-2">
           <Label htmlFor="slug" className="text-white/65">
             Slug
           </Label>
-          <Input id="slug" name="slug" defaultValue={project?.slug ?? ""} placeholder="deepsecure" className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
+          <Input id="slug" name="slug" defaultValue={project?.slug ?? ""} placeholder="truvalens" className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
           <FieldDescription>URL-safe identifier. Use lowercase letters, numbers and hyphens.</FieldDescription>
         </div>
         <div className="space-y-2">

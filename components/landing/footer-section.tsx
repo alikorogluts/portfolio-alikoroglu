@@ -96,7 +96,7 @@ export function FooterSection({ profile: profileData, settings }: { profile: Pro
       { name: "Skills", href: "#skills" },
     ],
     Projects: [
-      { name: "DeepSecure", href: "#projects" },
+      { name: "TruvaLens", href: "#projects" },
       { name: "Teknofest 2024", href: "#projects" },
       { name: "GRIT Website", href: profileData.grit },
     ],

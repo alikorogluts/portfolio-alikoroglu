@@ -1,5 +1,6 @@
 "use server";
 
+import { notifyOwner } from "@/lib/notify-owner";
 import { AuditAction, Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { cookies, headers } from "next/headers";
@@ -239,6 +240,7 @@ export async function changePassword(formData: FormData) {
     }),
   ]);
 
+  await notifyOwner("password",crypto.randomUUID());
   const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE_NAME);
   redirect("/admin/login?success=Password%20changed.%20Please%20sign%20in%20again.");
@@ -290,5 +292,6 @@ export async function changeEmail(formData: FormData) {
   });
 
   revalidatePath("/admin/security");
+  await notifyOwner("email",crypto.randomUUID());
   redirect("/admin/security?success=Email%20address%20updated.");
 }

@@ -53,7 +53,7 @@ export function safeResponse(question: string): string | null {
 }
 
 export function isSafeOutput(value: string) {
-  return value.length > 0 && value.length <= 1800 && !PRIVATE_DATA.test(value) && !CODE_OUTPUT.test(value) && !PRIVATE_REQUEST.test(value);
+  return value.length > 0 && value.length <= 1800 && !PRIVATE_DATA.test(value) && !/(?:data:|base64|<[^>]+>|\b(?:function|class|def|return|import|export|console\.log|println)\b|=>|\w+\([^)]*\)\s*;)/i.test(value) && !CODE_OUTPUT.test(value) && !PRIVATE_REQUEST.test(value);
 }
 
 // Filter free-text CMS fields before sending them to a third-party model.

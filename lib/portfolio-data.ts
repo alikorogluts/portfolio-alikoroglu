@@ -79,14 +79,14 @@ const fallbackHero: PublicHero = {
   primaryCtaHref: `mailto:${fallbackProfile.email}`,
   secondaryCtaLabel: "View GitHub",
   secondaryCtaHref: fallbackProfile.github,
-  currentBuilding: "DeepSecure",
+  currentBuilding: "TruvaLens",
   backgroundImageUrl: "",
 };
 
 const fallbackSettings: PublicSiteSettings = {
   siteTitle: "Ali Koroglu - Full-Stack & Mobile Developer",
   siteDescription:
-    "Portfolio of Ali Koroglu, a computer engineering senior building .NET, Next.js, Flutter, and Python ML systems.",
+    "Portfolio of Ali Koroglu, a computer engineering graduate building .NET, Next.js, Flutter, and Python ML systems.",
   defaultLanguage: "en",
   maintenanceMode: false,
   showAvailabilityBadge: true,
@@ -217,7 +217,7 @@ export async function getPortfolioProfile(): Promise<PublicProfile> {
     return {
       name: stringOrFallback(profile.name, fallbackProfile.name),
       role: stringOrFallback(profile.role, fallbackProfile.role),
-      subtitle: stringOrFallback(profile.subtitle, fallbackProfile.subtitle),
+      subtitle: profile.subtitle === "Computer Engineering Senior" ? fallbackProfile.subtitle : stringOrFallback(profile.subtitle, fallbackProfile.subtitle),
       location: stringOrFallback(profile.location, fallbackProfile.location),
       email: stringOrFallback(profile.email, fallbackProfile.email),
       phone: stringOrFallback(profile.phone, fallbackProfile.phone),
@@ -225,7 +225,7 @@ export async function getPortfolioProfile(): Promise<PublicProfile> {
       linkedin: stringOrFallback(profile.linkedinUrl, fallbackProfile.linkedin),
       grit: stringOrFallback(profile.websiteUrl, fallbackProfile.grit),
       cv: stringOrFallback(profile.cvUrl, fallbackProfile.cv),
-      summary: stringOrFallback(profile.summary, fallbackProfile.summary),
+      summary: stringOrFallback(profile.summary, fallbackProfile.summary).replace(/^Senior computer engineering student/i,"Computer engineering graduate"),
       stackLine: stringOrFallback(profile.stackLine, fallbackProfile.stackLine),
       availability: stringOrFallback(profile.availability, fallbackProfile.availability),
     };
@@ -250,7 +250,7 @@ export async function getSiteSettings(): Promise<PublicSiteSettings> {
 
     return {
       siteTitle: settings.siteTitle,
-      siteDescription: settings.siteDescription,
+      siteDescription: settings.siteDescription.replace(/computer engineering senior/gi,"computer engineering graduate"),
       defaultLanguage: settings.defaultLanguage === "tr" ? "tr" : "en",
       maintenanceMode: settings.maintenanceMode,
       showAvailabilityBadge: settings.showAvailabilityBadge,
@@ -308,7 +308,7 @@ export async function getPortfolioHero(profile: PublicProfile = fallbackProfile)
       primaryCtaHref: primaryLabel && primaryHref ? primaryHref : `mailto:${profile.email}`,
       secondaryCtaLabel: secondaryLabel && secondaryHref ? secondaryLabel : fallbackHero.secondaryCtaLabel,
       secondaryCtaHref: secondaryLabel && secondaryHref ? secondaryHref : profile.github,
-      currentBuilding: stringOrFallback(hero.currentBuilding, fallbackHero.currentBuilding),
+      currentBuilding: hero.currentBuilding === "DeepSecure" ? "TruvaLens" : stringOrFallback(hero.currentBuilding, fallbackHero.currentBuilding),
       backgroundImageUrl: nullableString(hero.backgroundImageUrl),
     };
   } catch (error) {

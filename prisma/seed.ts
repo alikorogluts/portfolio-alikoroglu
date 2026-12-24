@@ -124,7 +124,7 @@ async function main() {
       primaryCtaHref: `mailto:${profile.email}`,
       secondaryCtaLabel: "View GitHub",
       secondaryCtaHref: profile.github,
-      currentBuilding: projects[0]?.name ?? "DeepSecure",
+      currentBuilding: projects[0]?.name ?? "TruvaLens",
       isActive: true,
     };
 
@@ -148,6 +148,7 @@ async function main() {
         description: project.description,
         stack: project.stack,
         metric: project.metric,
+        githubUrl: project.githubUrl,
         sortOrder: index,
         isFeatured: index === 0,
         isPublished: true,

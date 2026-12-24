@@ -1,7 +1,7 @@
 const BASE_URL = process.env.ASSISTANT_CONTEXT_BASE_URL ?? "http://localhost:3000";
 
 const questions = [
-  "DeepSecure ne işe yarıyor?",
+  "TruvaLens ne işe yarıyor?",
   "deepsecur ne işe yarıyo",
   "RabbitMQ hangi projelerde kullanılıyor?",
   "Bu portföy hangi teknolojilerle yapılmış?",
@@ -55,8 +55,8 @@ async function run() {
     const projects = body.context?.projects?.map((project) => project.title) ?? [];
     const skillGroups = body.context?.skillGroups?.map((group) => group.name) ?? [];
 
-    if (question.includes("deepsecur") && !entities.includes("DeepSecure")) {
-      throw new Error("Expected typo question to match DeepSecure");
+    if (question.includes("deepsecur") && !entities.includes("TruvaLens")) {
+      throw new Error("Expected typo question to match TruvaLens");
     }
 
     if (question.includes("RabbitMQ") && !entities.includes("RabbitMQ")) {

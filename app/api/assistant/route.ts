@@ -1,4 +1,6 @@
+import { notifyOwner } from "@/lib/notify-owner";
 import { NextResponse, type NextRequest } from "next/server";
+import { approvedQuestion, blockedMedia } from "@/lib/ai/approved-questions";
 import { getAssistantContext } from "@/lib/ai/assistant-context";
 import { formatAssistantRuntimeContext } from "@/lib/ai/assistant-context-format";
 import { generateGeminiAnswer, GeminiRequestError } from "@/lib/ai/gemini-provider";
@@ -42,25 +44,30 @@ export async function POST(request: NextRequest) {
       const response = privateReply(question,body.previousPrivateIndex);
       return response ? NextResponse.json({...response,private:true}) : jsonError("Bu isteğe cevap veremiyorum.",400);
     }
+    if (blockedMedia.test(question)) return NextResponse.json({answer:"Kod, görsel veya medya üretemiyorum. Ali’nin projeleri ve deneyimi hakkında yardımcı olabilirim."});
+    const approved = approvedQuestion(question);
     const reply = safeResponse(question);
     if (isBlockedQuestion(question)) return NextResponse.json({answer:reply});
     const session = sessionIdentity(request.headers,sessionId);
     const assessment = assessQuestion(question);
     const evidence = createEvidence(session,assessment);
-    if (reply) return NextResponse.json({answer:reply,evidence});
+    if (!approved) return NextResponse.json({answer:reply || "Şu an belirli portfolyo sorularını yanıtlayabiliyorum. Örneğin “Ali kimdir?” veya “Ali hangi projeler üzerinde çalıştı?” diye sorabilirsin.",evidence});
     if (body.consent !== true) return jsonError("Devam etmek için veri işleme bildirimini onayla.",400);
     const provider = process.env.ASSISTANT_PROVIDER?.trim() || "gemini";
     if (provider !== "gemini" && !(provider === "local" && process.env.NODE_ENV === "development")) return jsonError("Asistan yapılandırılmamış.",503);
     // Spend one quota unit before the network call; never retry automatically.
     if (provider === "gemini") {
       if (!process.env.GEMINI_API_KEY?.trim()) return jsonError("Asistan henüz yapılandırılmamış.",503);
-      await reserveQuota(request.headers,"gemini");
+      await reserveQuota(request.headers,"gemini").catch(async error=>{
+        if(error instanceof RateLimitError) await notifyOwner("quota");
+        throw error;
+      });
     }
-    const context = sanitizeContext(await getAssistantContext(question));
+    const context = sanitizeContext(await getAssistantContext(approved));
     const runtimeContext = formatAssistantRuntimeContext(context).slice(0,MAX_CONTEXT_LENGTH);
     const result = provider === "local"
-      ? await postToLocalModel(question,context.language,runtimeContext)
-      : await generateGeminiAnswer(question,context.language,runtimeContext);
+      ? await postToLocalModel(approved,context.language,runtimeContext)
+      : await generateGeminiAnswer(approved,context.language,runtimeContext);
     const answer = typeof result.answer === "string" ? result.answer.trim() : "";
     if (!isSafeOutput(answer)) return NextResponse.json({answer:context.language === "tr"
       ? "Bu cevabı güvenli biçimde paylaşamıyorum. Ali'nin açık portfolyo bilgileri hakkında farklı bir soru sorabilirsin."
@@ -68,6 +75,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({answer,language:context.language,latencyMs:result.latencyMs,evidence});
   } catch (error) {
     if (error instanceof RateLimitError) return jsonError("Şu anki asistan kullanım sınırına ulaşıldı. Daha sonra tekrar dene veya iletişim formunu kullan.",429);
+    await notifyOwner(error instanceof GeminiRequestError && error.status===429 ? "quota":"assistant");
     if (error instanceof GeminiRequestError) return jsonError(error.message,error.status);
     // Fail closed if the quota database is unavailable. No key, prompt or raw error is returned.
     return jsonError("Asistan şu anda kullanılamıyor. İletişim formunu kullanabilirsin.",503);
