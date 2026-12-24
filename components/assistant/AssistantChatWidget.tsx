@@ -20,7 +20,6 @@ export function AssistantChatWidget() {
   const [isOpen,setIsOpen]=useState(false);
   const [isMobile,setIsMobile]=useState(false);
   const [input,setInput]=useState("");
-  const [consent,setConsent]=useState(false);
   const [messages,setMessages]=useState<AssistantChatMessage[]>([]);
   const [isLoading,setIsLoading]=useState(false);
   const [errorMessage,setErrorMessage]=useState<string|null>(null);
@@ -53,13 +52,13 @@ export function AssistantChatWidget() {
   };
   const submitQuestion=async(question:string)=>{
     const value=question.trim(),privateTurn=isPrivate(value);
-    if(!value||inFlight.current||sent||(!consent&&!privateTurn))return;
+    if(!value||inFlight.current||sent)return;
     inFlight.current=true;setIsLoading(true);setErrorMessage(null);setInput("");
     setMessages(current=>[...current,createMessage("user",privateTurn?"Özel mesaj":value)]);
     try {
       const response=await fetch("/api/assistant",{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({question:value,sessionId:getSession(),consent,previousPrivateIndex:previousPrivateIndex.current})
+        body:JSON.stringify({question:value,sessionId:getSession(),previousPrivateIndex:previousPrivateIndex.current})
       });
       const data=await response.json().catch(()=>null);
       if(!response.ok||typeof data?.answer!=="string"){
@@ -106,8 +105,8 @@ export function AssistantChatWidget() {
   return <>
     {isOpen&&<AssistantChatPanel
       inputRef={inputRef} messages={messages} input={input} isLoading={isLoading}
-      errorMessage={errorMessage} isMobile={isMobile} consent={consent}
-      setConsent={setConsent} onInputChange={setInput}
+      errorMessage={errorMessage} isMobile={isMobile}
+      onInputChange={setInput}
       onSubmit={event=>{event?.preventDefault();void submitQuestion(input);}}
       onSuggestion={question=>{void submitQuestion(question);}} onClose={close} onReset={reset}
       onPanelKeyDown={onPanelKeyDown} leadOpen={leadOpen} setLeadOpen={setLeadOpen}

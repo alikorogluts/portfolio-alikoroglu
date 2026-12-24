@@ -255,7 +255,7 @@ pnpm db:generate
 
 Use an API key from [Google AI Studio](https://aistudio.google.com/api-keys) with free-tier eligibility and billing disabled. Check actual project limits at [rate limits](https://aistudio.google.com/rate-limit); the consumer AI subscription is not the API plan.
 
-Set the following in an untracked `.env.local` or server environment:
+Set the following in the same untracked `.env` or in the server environment:
 
 ```dotenv
 ASSISTANT_ENABLED=true
@@ -344,6 +344,6 @@ Ali Köroğlu
 
 Open **Projects → Import from GitHub** as an owner or admin. The page fetches up to 100 recently pushed public owner repositories and excludes archived projects, disabled repositories, forks and the profile repository. It requires no access token. Choose the existing CMS record manually for renamed projects. Review each value and the GitHub link, then confirm. A new record starts unpublished. Existing published projects change immediately on confirmation. The transaction checks the record version and writes the before/after values to the audit log. No background publication or removal occurs.
 
-Run `node scripts/prepare-env.mjs` in the project root to append missing integration settings to the ignored .env.local without overwriting existing values. Set PORTFOLIO_GITHUB_OWNER and NEXT_PUBLIC_SITE_URL in the server environment. To enable Resend, configure RESEND_API_KEY, OWNER_EMAIL_FROM (verified sender), OWNER_EMAIL_TO and OWNER_EMAIL_ENABLED=true. New contact messages and opted-in assistant leads send separate notifications. Password and account email changes also send alerts. Operational alerts for assistant failures, quota rejection, contact storage failures and GitHub lookup failures are deduplicated per event per UTC hour. Delivery is best effort. Check provider logs on failure. No external uptime monitoring is included.
+Run `node scripts/prepare-env.mjs` to add missing settings to .env. For an existing split setup, `node scripts/prepare-env.mjs --merge-local` moves non-overlapping .env.local settings into .env and keeps a private backup outside the repository. Set PORTFOLIO_GITHUB_OWNER and NEXT_PUBLIC_SITE_URL in the server environment. To enable Resend, configure RESEND_API_KEY, OWNER_EMAIL_FROM (verified sender), OWNER_EMAIL_TO and OWNER_EMAIL_ENABLED=true. New contact messages and opted-in assistant leads send separate notifications. Password and account email changes also send alerts. Operational alerts for assistant failures, quota rejection, contact storage failures and GitHub lookup failures are deduplicated per event per UTC hour. Delivery is best effort. Check provider logs on failure. No external uptime monitoring is included.
 
 The assistant accepts reviewed model questions from lib/ai/approved-questions.ts only. Unknown input is handled locally. Requests for media and code do not invoke a model. Run pnpm assistant:policy:smoke after editing this catalog. Never seed an existing production CMS to refresh projects.

@@ -7,8 +7,8 @@ import type { AssistantChatMessage } from "./assistant-chat.types";
 const SUGGESTIONS=["Ali hangi projeler üzerinde çalıştı?","Hangi teknolojileri kullanıyor?","Ali ile iş birliği yapmak istiyorum."];
 type Props={
   inputRef:RefObject<HTMLTextAreaElement|null>;messages:AssistantChatMessage[];input:string;
-  isLoading:boolean;errorMessage:string|null;isMobile:boolean;consent:boolean;
-  setConsent:(value:boolean)=>void;onInputChange:(value:string)=>void;
+  isLoading:boolean;errorMessage:string|null;isMobile:boolean;
+  onInputChange:(value:string)=>void;
   onSubmit:(event?:FormEvent<HTMLFormElement>)=>void;onSuggestion:(question:string)=>void;
   onClose:()=>void;onReset:()=>void;onPanelKeyDown:(event:KeyboardEvent<HTMLElement>)=>void;
   leadOpen:boolean;setLeadOpen:(value:boolean)=>void;onLeadSubmit:(event:FormEvent<HTMLFormElement>)=>void;
@@ -18,7 +18,6 @@ const inputClass="w-full rounded-xl border border-white/10 bg-white/[0.035] px-3
 export function AssistantChatPanel(p:Props){
   const bottom=useRef<HTMLDivElement>(null);
   useEffect(()=>{bottom.current?.scrollIntoView({block:"nearest",behavior:"instant"});},[p.messages,p.isLoading,p.leadOpen,p.errorMessage]);
-  const privateInput=/^(?:private|özel|ozel)\s*:/i.test(p.input.trim());
   return <section role="dialog" aria-modal={p.isMobile} aria-labelledby="assistant-chat-title" onKeyDown={p.onPanelKeyDown}
     className={`fixed z-[80] flex flex-col overflow-hidden border border-white/10 bg-[#101214] text-white shadow-2xl shadow-black/50 ${p.isMobile?"inset-0 h-[100dvh] w-screen rounded-none border-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]":"bottom-24 right-6 h-[min(660px,calc(100dvh-8rem))] w-[min(440px,calc(100vw-3rem))] rounded-[24px]"}`}>
     <header className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-4">
@@ -33,7 +32,7 @@ export function AssistantChatPanel(p:Props){
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
       {!p.messages.length&&!p.leadOpen&&!p.sent?<div className="space-y-5 pt-3">
         <div><h3 className="text-xl font-medium tracking-tight">Merhaba, nasıl yardımcı olabilirim?</h3><p className="mt-2 text-sm leading-6 text-white/55">Ali'nin çalışmaları, kullandığı teknolojiler veya bir proje hakkında konuşabiliriz.</p></div>
-        <div className="grid gap-2">{SUGGESTIONS.map(s=><button key={s} type="button" onClick={()=>p.onSuggestion(s)} disabled={!p.consent||p.isLoading} className="rounded-xl border border-white/10 bg-white/[0.035] px-3.5 py-3 text-left text-sm text-white/75 transition hover:border-emerald-200/30 hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-40">{s}</button>)}</div>
+        <div className="grid gap-2">{SUGGESTIONS.map(s=><button key={s} type="button" onClick={()=>p.onSuggestion(s)} disabled={p.isLoading} className="rounded-xl border border-white/10 bg-white/[0.035] px-3.5 py-3 text-left text-sm text-white/75 transition hover:border-emerald-200/30 hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-40">{s}</button>)}</div>
       </div>:null}
       <div className="space-y-4" role="log" aria-live="polite">
         {p.messages.map(m=><article key={m.id} className={`flex ${m.role==="user"?"justify-end":"justify-start"}`}>
@@ -56,15 +55,14 @@ export function AssistantChatPanel(p:Props){
       <div ref={bottom}/>
     </div>
     {!p.sent&&!p.leadOpen&&<form onSubmit={p.onSubmit} className="shrink-0 border-t border-white/10 p-3.5">
-      {!p.consent&&<label className="mb-3 flex gap-2 text-xs leading-5 text-white/65"><input type="checkbox" checked={p.consent} onChange={e=>p.setConsent(e.target.checked)} className="mt-1 accent-emerald-200"/>Sorularımın Gemini ile işlenebileceğini anlıyorum. Kişisel veya gizli bilgi paylaşmayacağım.</label>}
       <div className="flex items-end gap-2 rounded-2xl border border-white/10 bg-white/[0.035] p-2 focus-within:border-emerald-200/35">
         <textarea ref={p.inputRef} value={p.input} rows={1} maxLength={400} onChange={e=>p.onInputChange(e.target.value)}
           onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();p.onSubmit();}}}
           className="min-h-10 max-h-28 flex-1 resize-none bg-transparent px-2 py-2 text-sm leading-6 text-white placeholder:text-white/40 focus:outline-none"
           placeholder="Portfolyo hakkında sor…" aria-label="Mesaj" disabled={p.isLoading}/>
-        <button type="submit" disabled={p.isLoading||!p.input.trim()||(!p.consent&&!privateInput)} className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-[#172820] transition hover:bg-emerald-200 disabled:opacity-30" aria-label="Mesajı gönder"><ArrowUp size={19}/></button>
+        <button type="submit" disabled={p.isLoading||!p.input.trim()} className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-[#172820] transition hover:bg-emerald-200 disabled:opacity-30" aria-label="Mesajı gönder"><ArrowUp size={19}/></button>
       </div>
-      {p.consent&&<p className="mt-2 text-[11px] text-white/38">Kişisel bilgi veya erişim anahtarı paylaşma.</p>}
+      <p className="mt-2 text-center text-xs leading-5 text-white/55">Yapay zekâ destekli yanıtlar hata içerebilir. Özel bilgi paylaşma.</p>
     </form>}
   </section>;
 }

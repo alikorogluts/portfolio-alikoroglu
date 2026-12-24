@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   if (origin && origin !== request.nextUrl.origin) return jsonError("Invalid origin",403);
   const rawBody = await readLimitedBody(request,4096);
   if (!rawBody || rawBody.length > 4096) return jsonError("Geçersiz istek.",400);
-  let body: {question?: unknown; sessionId?: unknown; consent?: unknown; previousPrivateIndex?: unknown};
+  let body: {question?: unknown; sessionId?: unknown; previousPrivateIndex?: unknown};
   try { body = JSON.parse(rawBody); } catch { return jsonError("Geçersiz istek.",400); }
   if (!body || typeof body !== "object") return jsonError("Geçersiz istek.",400);
   const question = typeof body.question === "string" ? body.question.trim() : "";
@@ -52,7 +52,6 @@ export async function POST(request: NextRequest) {
     const assessment = assessQuestion(question);
     const evidence = createEvidence(session,assessment);
     if (!approved) return NextResponse.json({answer:reply || "Şu an belirli portfolyo sorularını yanıtlayabiliyorum. Örneğin “Ali kimdir?” veya “Ali hangi projeler üzerinde çalıştı?” diye sorabilirsin.",evidence});
-    if (body.consent !== true) return jsonError("Devam etmek için veri işleme bildirimini onayla.",400);
     const provider = process.env.ASSISTANT_PROVIDER?.trim() || "gemini";
     if (provider !== "gemini" && !(provider === "local" && process.env.NODE_ENV === "development")) return jsonError("Asistan yapılandırılmamış.",503);
     // Spend one quota unit before the network call; never retry automatically.
