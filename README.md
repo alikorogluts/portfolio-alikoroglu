@@ -240,42 +240,38 @@ Optional seed command:
 pnpm db:seed
 ```
 
-### Portfolio Assistant (Development Only)
+### Portfolio Assistant
 
-The floating assistant chat is available only in `development`. It uses public portfolio facts from runtime retrieval and supports Gemini or the original MacBook-local FastAPI model. It is not a production chat API.
+The assistant uses only selected **public portfolio facts** from the CMS. Gemini is the default; the original MacBook-local model remains available in development. No model has source-code or administrative tools.
 
-**Gemini (no Python service required):** Create an API key in [Google AI Studio](https://aistudio.google.com/api-keys) and add the following to your untracked `.env.local`:
+**Set up on a test database first** (the migration is additive):
+
+```bash
+pnpm exec prisma migrate deploy
+pnpm db:generate
+```
+
+Use an API key from [Google AI Studio](https://aistudio.google.com/api-keys) with free-tier eligibility and billing disabled. Check actual project limits at [rate limits](https://aistudio.google.com/rate-limit); the consumer AI subscription is not the API plan.
+
+Set the following in an untracked `.env.local` or server environment:
 
 ```dotenv
+ASSISTANT_ENABLED=true
 ASSISTANT_PROVIDER=gemini
 GEMINI_API_KEY=your_key_here
 GEMINI_MODEL=gemini-3.5-flash-lite
+ASSISTANT_DAILY_LIMIT=15
+ASSISTANT_SIGNING_SECRET=replace_with_a_random_secret_at_least_24_characters
 ```
 
-Never commit your API key. Google AI subscriptions do not automatically cover API usage; check your project's available quota and billing before testing. Questions and selected public portfolio facts are sent to Google's API. Do not enter personal or confidential data.
+Run `pnpm dev` and open http://localhost:3000. Production is disabled by default; explicitly enable only after testing migration, cloud quota, UI and privacy protections.
 
-Run `pnpm dev` and open http://localhost:3000.
-
-**Original local model:** Set `ASSISTANT_PROVIDER=local` and run the two terminals below.
-
-Terminal 1:
-
-```bash
-pnpm dev
-```
-
-Terminal 2:
-
-```bash
-source services/local-llm/.venv/bin/activate
-PYTORCH_ENABLE_MPS_FALLBACK=1 pnpm local-llm:serve
-```
-
-Open:
-
-```text
-http://localhost:3000
-```
+- Application-wide Gemini requests: at most 15/day by default (configurable 1–100), 3/minute, 6/day per visitor network. Daily counters reset at midnight Pacific time, as Google quotas do. Counts are atomic PostgreSQL reservations before requests, fail closed if the database is unavailable, and do not retry paid/failed calls. Other apps using the same Google project can consume its quota separately; these are not Google billing guarantees.
+- Inputs: at most 400 characters. Context: at most 6,000 characters; model output: at most 256 tokens. Public professional questions only. Policy and response checks are defense in depth, not a guarantee that a generative model can never produce an unwanted answer.
+- Personal information, credentials, prompt injection and code requests are rejected or redirected. Only user-consented public questions and public portfolio facts go to Gemini; no contact details or private access codes are intentionally sent.
+- Consent-based contact requests: visitors can end a chat and submit their name, email and optional note. The server derives rough topic and observed-language tone labels using rules, without extra LLM calls. No raw chat transcript is stored. Signed turn claims expire after 30 minutes. Leads are visible to OWNER/ADMIN only at `/admin/assistant`; delete individually, or expired leads are purged on the next lead submission/admin visit after 30 days. The app does not store raw IP addresses.
+- Optional private replies: set `ASSISTANT_PRIVATE_CODE_HASH` to the SHA-256 hash of a high-entropy, at least 16-character secret and `ASSISTANT_PRIVATE_REPLIES_JSON` to a server-side JSON array of at least two distinct approved strings (maximum 500 characters each). An exact `private: <secret>` request uses a separate rate-limited local code path, never Gemini or lead capture. Messages are randomly selected without repeating the previous response in the current open chat session. Do not use a person's name alone as the secret or place real codes/messages in this repository. Leave both variables unset to disable the feature.
+- For the original local model, set `ASSISTANT_PROVIDER=local` (development only), start the Python FastAPI service as documented in `services/local-llm/README.md`, and use `pnpm dev`.
 
 ## Production Build
 

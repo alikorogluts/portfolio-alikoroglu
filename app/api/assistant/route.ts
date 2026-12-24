@@ -1,0 +1,75 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { getAssistantContext } from "@/lib/ai/assistant-context";
+import { formatAssistantRuntimeContext } from "@/lib/ai/assistant-context-format";
+import { generateGeminiAnswer, GeminiRequestError } from "@/lib/ai/gemini-provider";
+import { assistantEnabled, createEvidence, privateReply, RateLimitError, readLimitedBody, reserveQuota, sessionIdentity } from "@/lib/ai/assistant-control";
+import { assessQuestion, isBlockedQuestion, isPrivateInput, isSafeOutput, MAX_CONTEXT_LENGTH, MAX_QUESTION_LENGTH, safeResponse, sanitizeContext } from "@/lib/ai/assistant-policy";
+import { getSiteSettings } from "@/lib/portfolio-data";
+
+export const runtime = "nodejs";
+
+function jsonError(message: string, status: number) {
+  return NextResponse.json({ message }, { status });
+}
+async function postToLocalModel(question: string, language: string, runtimeContext: string) {
+  const url = (process.env.LOCAL_LLM_SERVICE_URL || "http://127.0.0.1:8000").replace(/\/+$/,"");
+  const response = await fetch(url + "/generate", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({question,language,runtimeContext}), signal:AbortSignal.timeout(120_000), cache:"no-store"
+  });
+  if (!response.ok) throw new Error("Local model unavailable");
+  return await response.json() as { answer?: unknown; latencyMs?: number };
+}
+export async function POST(request: NextRequest) {
+  if (!assistantEnabled()) return jsonError("Not found",404);
+  const origin = request.headers.get("origin");
+  if (origin && origin !== request.nextUrl.origin) return jsonError("Invalid origin",403);
+  const rawBody = await readLimitedBody(request,4096);
+  if (!rawBody || rawBody.length > 4096) return jsonError("Geçersiz istek.",400);
+  let body: {question?: unknown; sessionId?: unknown; consent?: unknown; previousPrivateIndex?: unknown};
+  try { body = JSON.parse(rawBody); } catch { return jsonError("Geçersiz istek.",400); }
+  if (!body || typeof body !== "object") return jsonError("Geçersiz istek.",400);
+  const question = typeof body.question === "string" ? body.question.trim() : "";
+  const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
+  if (!question || question.length > MAX_QUESTION_LENGTH || !/^[a-zA-Z0-9-]{16,64}$/.test(sessionId)) return jsonError("Geçersiz soru veya oturum.",400);
+  try {
+    const settings = await getSiteSettings();
+    if (settings.maintenanceMode) return jsonError("Asistan şu anda bakımda.",503);
+    await reserveQuota(request.headers,"request");
+    // Private messages bypass model, retrieval, lead evidence and all conversation storage.
+    if (isPrivateInput(question)) {
+      await reserveQuota(request.headers,"private");
+      const response = privateReply(question,body.previousPrivateIndex);
+      return response ? NextResponse.json({...response,private:true}) : jsonError("Bu isteğe cevap veremiyorum.",400);
+    }
+    const reply = safeResponse(question);
+    if (isBlockedQuestion(question)) return NextResponse.json({answer:reply});
+    const session = sessionIdentity(request.headers,sessionId);
+    const assessment = assessQuestion(question);
+    const evidence = createEvidence(session,assessment);
+    if (reply) return NextResponse.json({answer:reply,evidence});
+    if (body.consent !== true) return jsonError("Devam etmek için veri işleme bildirimini onayla.",400);
+    const provider = process.env.ASSISTANT_PROVIDER?.trim() || "gemini";
+    if (provider !== "gemini" && !(provider === "local" && process.env.NODE_ENV === "development")) return jsonError("Asistan yapılandırılmamış.",503);
+    // Spend one quota unit before the network call; never retry automatically.
+    if (provider === "gemini") {
+      if (!process.env.GEMINI_API_KEY?.trim()) return jsonError("Asistan henüz yapılandırılmamış.",503);
+      await reserveQuota(request.headers,"gemini");
+    }
+    const context = sanitizeContext(await getAssistantContext(question));
+    const runtimeContext = formatAssistantRuntimeContext(context).slice(0,MAX_CONTEXT_LENGTH);
+    const result = provider === "local"
+      ? await postToLocalModel(question,context.language,runtimeContext)
+      : await generateGeminiAnswer(question,context.language,runtimeContext);
+    const answer = typeof result.answer === "string" ? result.answer.trim() : "";
+    if (!isSafeOutput(answer)) return NextResponse.json({answer:context.language === "tr"
+      ? "Bu cevabı güvenli biçimde paylaşamıyorum. Ali'nin açık portfolyo bilgileri hakkında farklı bir soru sorabilirsin."
+      : "I can't safely share that response. Feel free to ask about another public portfolio topic.", evidence});
+    return NextResponse.json({answer,language:context.language,latencyMs:result.latencyMs,evidence});
+  } catch (error) {
+    if (error instanceof RateLimitError) return jsonError("Şu anki asistan kullanım sınırına ulaşıldı. Daha sonra tekrar dene veya iletişim formunu kullan.",429);
+    if (error instanceof GeminiRequestError) return jsonError(error.message,error.status);
+    // Fail closed if the quota database is unavailable. No key, prompt or raw error is returned.
+    return jsonError("Asistan şu anda kullanılamıyor. İletişim formunu kullanabilirsin.",503);
+  }
+}

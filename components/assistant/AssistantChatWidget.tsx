@@ -2,190 +2,123 @@
 
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { MessageCircle } from "lucide-react";
-
 import { AssistantChatPanel } from "./AssistantChatPanel";
-import type { AssistantChatMessage, AssistantChatResponse } from "./assistant-chat.types";
+import type { AssistantChatMessage } from "./assistant-chat.types";
 
-const ASSISTANT_OFFLINE_MESSAGE =
-  "Asistan servisine ulaşılamıyor. Lütfen tekrar dene.";
+const OFFLINE = "Asistan şu anda kullanılamıyor. Lütfen tekrar dene.";
+const isPrivate = (value:string) => /^(?:private|özel|ozel)\s*:/i.test(value.trim());
 
-function createMessage(role: AssistantChatMessage["role"], content: string): AssistantChatMessage {
-  return {
-    id: `${role}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-    role,
-    content,
-  };
+function createMessage(role:AssistantChatMessage["role"],content:string):AssistantChatMessage {
+  return {id:crypto.randomUUID(),role,content};
 }
-
-function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const query = window.matchMedia("(max-width: 640px)");
-    const update = () => setIsMobile(query.matches);
-
-    update();
-    query.addEventListener("change", update);
-
-    return () => query.removeEventListener("change", update);
-  }, []);
-
-  return isMobile;
-}
-
 export function AssistantChatWidget() {
-  const inputRef = useRef<HTMLTextAreaElement | null>(null);
-  const [isOpen, setIsOpen] = useState(false);
-  const [input, setInput] = useState("");
-  const [messages, setMessages] = useState<AssistantChatMessage[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const isMobile = useIsMobile();
+  const inputRef=useRef<HTMLTextAreaElement>(null);
+  const session=useRef("");
+  const previousPrivateIndex=useRef<number|null>(null);
+  const evidence=useRef<string[]>([]);
+  const inFlight=useRef(false);
+  const [isOpen,setIsOpen]=useState(false);
+  const [isMobile,setIsMobile]=useState(false);
+  const [input,setInput]=useState("");
+  const [consent,setConsent]=useState(false);
+  const [messages,setMessages]=useState<AssistantChatMessage[]>([]);
+  const [isLoading,setIsLoading]=useState(false);
+  const [errorMessage,setErrorMessage]=useState<string|null>(null);
+  const [leadOpen,setLeadOpen]=useState(false);
+  const [isSaving,setIsSaving]=useState(false);
+  const [sent,setSent]=useState(false);
+  const [leadError,setLeadError]=useState<string|null>(null);
+  const [publicTurn,setPublicTurn]=useState(false);
+  const [remaining,setRemaining]=useState(false);
 
-  const closePanel = useCallback(() => {
-    setIsOpen(false);
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const previousOverflow = document.body.style.overflow;
+  useEffect(()=>{
+    const query=window.matchMedia("(max-width:640px)");
+    const update=()=>setIsMobile(query.matches);
+    update();query.addEventListener("change",update);
+    return ()=>query.removeEventListener("change",update);
+  },[]);
+  useEffect(()=>{
+    if (!isOpen) return;
+    const before=document.body.style.overflow;
+    if(isMobile) document.body.style.overflow="hidden";
     inputRef.current?.focus();
-
-    if (isMobile) {
-      document.body.style.overflow = "hidden";
-    }
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [isOpen, isMobile]);
-
-  const submitQuestion = useCallback(
-    async (question: string) => {
-      const normalizedQuestion = question.trim();
-
-      if (!normalizedQuestion || isLoading) {
+    return ()=>{document.body.style.overflow=before;};
+  },[isOpen,isMobile]);
+  const close=useCallback(()=>{setIsOpen(false);},[]);
+  const getSession=()=>session.current || (session.current=crypto.randomUUID());
+  const reset=()=>{
+    if(inFlight.current||isSaving)return;
+    session.current="";evidence.current=[];previousPrivateIndex.current=null;
+    setMessages([]);setInput("");setErrorMessage(null);setLeadError(null);setLeadOpen(false);setSent(false);setPublicTurn(false);setRemaining(false);
+  };
+  const submitQuestion=async(question:string)=>{
+    const value=question.trim(),privateTurn=isPrivate(value);
+    if(!value||inFlight.current||sent||(!consent&&!privateTurn))return;
+    inFlight.current=true;setIsLoading(true);setErrorMessage(null);setInput("");
+    setMessages(current=>[...current,createMessage("user",privateTurn?"Özel mesaj":value)]);
+    try {
+      const response=await fetch("/api/assistant",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({question:value,sessionId:getSession(),consent,previousPrivateIndex:previousPrivateIndex.current})
+      });
+      const data=await response.json().catch(()=>null);
+      if(!response.ok||typeof data?.answer!=="string"){
+        if(response.status===429)setRemaining(true);
+        setErrorMessage(typeof data?.message==="string"?data.message:OFFLINE);
         return;
       }
-
-      setMessages((current) => [...current, createMessage("user", normalizedQuestion)]);
-      setInput("");
-      setErrorMessage(null);
-      setIsLoading(true);
-
-      try {
-        const response = await fetch("/api/_dev/assistant", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ question: normalizedQuestion }),
-        });
-
-        if (!response.ok) {
-          const error = await response.json().catch(() => null);
-          setErrorMessage(typeof error?.message === "string" ? error.message : ASSISTANT_OFFLINE_MESSAGE);
-          return;
+      if(data.private===true){
+        previousPrivateIndex.current=typeof data.privateReplyIndex==="number"?data.privateReplyIndex:null;
+      }else if(!privateTurn){
+        if(typeof data.evidence==="string"){
+          evidence.current=[...evidence.current,data.evidence].slice(-20);
+          setPublicTurn(true);
         }
-
-        const payload = (await response.json()) as AssistantChatResponse;
-        const answer = typeof payload.answer === "string" ? payload.answer.trim() : "";
-
-        if (!answer) {
-          throw new Error("Assistant returned an empty answer");
-        }
-
-        setMessages((current) => [...current, createMessage("assistant", answer)]);
-      } catch {
-        setErrorMessage(ASSISTANT_OFFLINE_MESSAGE);
-      } finally {
-        setIsLoading(false);
-        window.setTimeout(() => inputRef.current?.focus(), 0);
       }
-    },
-    [isLoading],
-  );
-
-  const handleSubmit = useCallback(
-    (event?: FormEvent<HTMLFormElement>) => {
-      event?.preventDefault();
-      void submitQuestion(input);
-    },
-    [input, submitQuestion],
-  );
-
-  const handlePanelKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLDivElement>) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closePanel();
-        return;
-      }
-
-      if (event.key !== "Tab" || !isMobile) {
-        return;
-      }
-
-      const focusableElements = event.currentTarget.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-      );
-      const firstElement = focusableElements[0];
-      const lastElement = focusableElements[focusableElements.length - 1];
-
-      if (!firstElement || !lastElement) {
-        return;
-      }
-
-      if (event.shiftKey && document.activeElement === firstElement) {
-        event.preventDefault();
-        lastElement.focus();
-      } else if (!event.shiftKey && document.activeElement === lastElement) {
-        event.preventDefault();
-        firstElement.focus();
-      }
-    },
-    [closePanel, isMobile],
-  );
-
-  return (
-    <>
-      {isOpen ? (
-        <AssistantChatPanel
-          inputRef={inputRef}
-          messages={messages}
-          input={input}
-          isLoading={isLoading}
-          errorMessage={errorMessage}
-          isMobile={isMobile}
-          onInputChange={setInput}
-          onSubmit={handleSubmit}
-          onSuggestion={(question) => {
-            setIsOpen(true);
-            void submitQuestion(question);
-          }}
-          onClose={closePanel}
-          onPanelKeyDown={handlePanelKeyDown}
-        />
-      ) : null}
-
-      <button
-        type="button"
-        className={[
-          "fixed bottom-5 right-5 z-[79] inline-flex h-14 min-h-11 w-14 min-w-11 items-center justify-center rounded-full",
-          "border border-white/15 bg-foreground text-background shadow-xl shadow-black/35 transition",
-          "hover:bg-foreground/88 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
-          "motion-safe:duration-150 motion-reduce:transition-none sm:bottom-6 sm:right-6",
-          isOpen ? "scale-95 opacity-0 pointer-events-none" : "scale-100 opacity-100",
-        ].join(" ")}
-        onClick={() => setIsOpen(true)}
-        aria-label="Portfolio Assistant chat'i aç"
-        aria-expanded={isOpen}
-      >
-        <MessageCircle className="h-6 w-6" aria-hidden="true" />
-      </button>
-    </>
-  );
+      setMessages(current=>[...current,createMessage("assistant",data.answer)]);
+    }catch{setErrorMessage(OFFLINE);}
+    finally {inFlight.current=false;setIsLoading(false);window.setTimeout(()=>inputRef.current?.focus(),0);}
+  };
+  const submitLead=async(event:FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();
+    if(isSaving||sent||inFlight.current)return;
+    const fields=new FormData(event.currentTarget);
+    setIsSaving(true);setLeadError(null);
+    try {
+      const response=await fetch("/api/assistant/lead",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({sessionId:getSession(),name:fields.get("name"),email:fields.get("email"),note:fields.get("note"),consent:fields.get("consent")==="on",evidence:evidence.current})
+      });
+      const data=await response.json().catch(()=>null);
+      if(!response.ok||data?.success!==true){setLeadError(typeof data?.message==="string"?data.message:"Talep kaydedilemedi.");return;}
+      setSent(true);setLeadOpen(false);evidence.current=[];
+    }catch{setLeadError("Bağlantı kurulamadı. Lütfen tekrar dene.");}
+    finally {setIsSaving(false);}
+  };
+  const onPanelKeyDown=(event:KeyboardEvent<HTMLElement>)=>{
+    if(event.key==="Escape"){event.preventDefault();close();}
+    if(event.key!=="Tab"||!isMobile)return;
+    const nodes=event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href]');
+    const first=nodes[0],last=nodes[nodes.length-1];
+    if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
+    else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+  };
+  return <>
+    {isOpen&&<AssistantChatPanel
+      inputRef={inputRef} messages={messages} input={input} isLoading={isLoading}
+      errorMessage={errorMessage} isMobile={isMobile} consent={consent}
+      setConsent={setConsent} onInputChange={setInput}
+      onSubmit={event=>{event?.preventDefault();void submitQuestion(input);}}
+      onSuggestion={question=>{void submitQuestion(question);}} onClose={close} onReset={reset}
+      onPanelKeyDown={onPanelKeyDown} leadOpen={leadOpen} setLeadOpen={setLeadOpen}
+      onLeadSubmit={submitLead} isSaving={isSaving} leadError={leadError} sent={sent}
+      publicTurn={publicTurn} limitReached={remaining}
+    />}
+    {!isOpen&&<button type="button"
+      className="group fixed bottom-5 right-5 z-[79] flex h-14 items-center gap-2 rounded-full border border-white/15 bg-[#14171a] px-4 text-white/90 shadow-lg shadow-black/30 transition hover:-translate-y-0.5 hover:border-emerald-300/30 hover:bg-[#1a2020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 motion-reduce:transform-none sm:bottom-6 sm:right-6"
+      onClick={()=>setIsOpen(true)} aria-label="Portfolyo asistanını aç" aria-expanded={isOpen}>
+      <MessageCircle className="h-5 w-5 text-emerald-200" aria-hidden="true"/>
+      <span className="text-sm font-medium">Asistan</span>
+    </button>}
+  </>;
 }

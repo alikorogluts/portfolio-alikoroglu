@@ -1,3 +1,5 @@
+import { AssistantChatWidget } from "@/components/assistant/AssistantChatWidget";
+import { assistantEnabled } from "@/lib/ai/assistant-control";
 import { Navigation } from "@/components/landing/navigation";
 import { HeroSection } from "@/components/landing/hero-section";
 import { FeaturesSection } from "@/components/landing/features-section";
@@ -79,6 +81,7 @@ export default async function Home() {
       <TestimonialsSection awards={awards} />
       <CtaSection profile={profile} settings={settings} />
       <FooterSection profile={profile} settings={settings} />
+      {assistantEnabled() && <AssistantChatWidget />}
     </main>
   );
 }

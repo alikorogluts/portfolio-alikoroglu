@@ -159,12 +159,13 @@ export function buildAssistantContext(question: string, input: AssistantContextI
   const normalizedQuestion = normalizeUserQuery(question);
   const matchedEntityObjects = findEntityCandidates(normalizedQuestion);
 
+  const broadProjects = /(?:proje(?:ler)?|projects|portfolio|portfolyo|portföy)/i.test(normalizedQuestion) && matchedEntityObjects.length === 0;
   const projects = input.projects
     .map((project) => ({
       project,
       score: scoreProject(normalizedQuestion, createProjectSearchText(project), matchedEntityObjects),
     }))
-    .filter(({ score }) => score > 0)
+    .filter(({ score }) => score > 0 || broadProjects)
     .sort((left, right) => right.score - left.score)
     .slice(0, 3)
     .map(({ project }) => ({

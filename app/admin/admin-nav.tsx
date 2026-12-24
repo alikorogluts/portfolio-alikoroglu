@@ -20,6 +20,7 @@ const navItems = [
   { href: "/admin/skills", label: "Skills", icon: KeyRound },
   { href: "/admin/highlights", label: "Highlights", icon: Sparkles },
   { href: "/admin/messages", label: "Messages", icon: Mail },
+  { href: "/admin/assistant", label: "Assistant leads", icon: Sparkles },
   { href: "/admin/security", label: "Security", icon: ShieldCheck },
   { href: "/admin/audit-logs", label: "Audit Logs", icon: Activity },
   { href: "/admin/settings", label: "Settings", icon: Settings },

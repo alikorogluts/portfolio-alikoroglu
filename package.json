@@ -18,7 +18,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "assistant:policy:smoke": "tsx scripts/assistant-policy-smoke.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
