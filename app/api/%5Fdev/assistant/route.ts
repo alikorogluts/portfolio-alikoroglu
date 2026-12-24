@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { getAssistantContext } from "@/lib/ai/assistant-context";
 import { formatAssistantRuntimeContext } from "@/lib/ai/assistant-context-format";
+import { generateGeminiAnswer, GeminiRequestError } from "@/lib/ai/gemini-provider";
 
 export const runtime = "nodejs";
 
@@ -90,15 +91,22 @@ export async function POST(request: NextRequest) {
     return jsonError("Soru 500 karakterden kısa olmalı.", 400);
   }
 
+  if (/@|(?:\+?\d[\s().-]*){10,}|postgresql:\/\/|AIza[\w-]{20,}/i.test(question)) {
+    return jsonError("Lütfen kişisel bilgi veya erişim anahtarı içermeyen bir soru yaz.", 400);
+  }
+
   try {
     const startedAt = Date.now();
     const context = await getAssistantContext(question);
     const runtimeContext = formatAssistantRuntimeContext(context);
-    const modelResponse = await postToLocalModel(question, context.language, runtimeContext);
+    const provider = process.env.ASSISTANT_PROVIDER?.trim() || (process.env.GEMINI_API_KEY ? "gemini" : "local");
+    const modelResponse = provider === "gemini"
+      ? await generateGeminiAnswer(question, context.language, runtimeContext)
+      : await postToLocalModel(question, context.language, runtimeContext);
     const answer = typeof modelResponse.answer === "string" ? modelResponse.answer.trim() : "";
 
     if (!answer) {
-      return jsonError("Yerel model şu anda cevap üretemedi.", 503);
+      return jsonError("Asistan şu anda cevap üretemedi.", 503);
     }
 
     if (SENSITIVE_PATTERN.test(answer)) {
@@ -110,8 +118,11 @@ export async function POST(request: NextRequest) {
       language: context.language,
       latencyMs: typeof modelResponse.latencyMs === "number" ? modelResponse.latencyMs : Date.now() - startedAt,
     });
-  } catch {
-    return jsonError("Yerel model servisine ulaşılamıyor.", 503);
+  } catch (error) {
+    if (error instanceof GeminiRequestError) {
+      return jsonError(error.message, error.status);
+    }
+    return jsonError("Asistan servisine ulaşılamıyor. Lütfen tekrar dene.", 503);
   }
 }
 

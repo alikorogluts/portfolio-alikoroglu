@@ -6,8 +6,8 @@ import { MessageCircle } from "lucide-react";
 import { AssistantChatPanel } from "./AssistantChatPanel";
 import type { AssistantChatMessage, AssistantChatResponse } from "./assistant-chat.types";
 
-const LOCAL_MODEL_OFFLINE_MESSAGE =
-  "Yerel model servisine ulaşılamıyor.\nÖnce local model terminalini başlatmalısın.";
+const ASSISTANT_OFFLINE_MESSAGE =
+  "Asistan servisine ulaşılamıyor. Lütfen tekrar dene.";
 
 function createMessage(role: AssistantChatMessage["role"], content: string): AssistantChatMessage {
   return {
@@ -86,19 +86,21 @@ export function AssistantChatWidget() {
         });
 
         if (!response.ok) {
-          throw new Error("Local assistant request failed");
+          const error = await response.json().catch(() => null);
+          setErrorMessage(typeof error?.message === "string" ? error.message : ASSISTANT_OFFLINE_MESSAGE);
+          return;
         }
 
         const payload = (await response.json()) as AssistantChatResponse;
         const answer = typeof payload.answer === "string" ? payload.answer.trim() : "";
 
         if (!answer) {
-          throw new Error("Local assistant returned an empty answer");
+          throw new Error("Assistant returned an empty answer");
         }
 
         setMessages((current) => [...current, createMessage("assistant", answer)]);
       } catch {
-        setErrorMessage(LOCAL_MODEL_OFFLINE_MESSAGE);
+        setErrorMessage(ASSISTANT_OFFLINE_MESSAGE);
       } finally {
         setIsLoading(false);
         window.setTimeout(() => inputRef.current?.focus(), 0);

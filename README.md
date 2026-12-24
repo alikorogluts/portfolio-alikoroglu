@@ -240,9 +240,23 @@ Optional seed command:
 pnpm db:seed
 ```
 
-### Local Portfolio Assistant Smoke UI
+### Portfolio Assistant (Development Only)
 
-The floating assistant chat is available only in `development`. It uses the existing runtime retrieval endpoint and the MacBook-local FastAPI model service; it is not a production chat API.
+The floating assistant chat is available only in `development`. It uses public portfolio facts from runtime retrieval and supports Gemini or the original MacBook-local FastAPI model. It is not a production chat API.
+
+**Gemini (no Python service required):** Create an API key in [Google AI Studio](https://aistudio.google.com/api-keys) and add the following to your untracked `.env.local`:
+
+```dotenv
+ASSISTANT_PROVIDER=gemini
+GEMINI_API_KEY=your_key_here
+GEMINI_MODEL=gemini-3.5-flash-lite
+```
+
+Never commit your API key. Google AI subscriptions do not automatically cover API usage; check your project's available quota and billing before testing. Questions and selected public portfolio facts are sent to Google's API. Do not enter personal or confidential data.
+
+Run `pnpm dev` and open http://localhost:3000.
+
+**Original local model:** Set `ASSISTANT_PROVIDER=local` and run the two terminals below.
 
 Terminal 1:
 
