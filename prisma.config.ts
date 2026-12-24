@@ -8,6 +8,8 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    url: process.env.DATABASE_URL,
+    // Schema operations use a direct connection or the Supabase session pooler.
+    // The runtime adapter in lib/prisma.ts still uses DATABASE_URL.
+    url: process.env.DIRECT_URL?.trim() || process.env.DATABASE_URL,
   },
 });
