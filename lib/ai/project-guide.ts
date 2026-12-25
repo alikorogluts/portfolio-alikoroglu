@@ -10,6 +10,20 @@ function clean(value?: string) {
   return isSafeOutput(text) ? text : "";
 }
 
+// Only localize facts present in the published card. Unknown cards can still show their stack.
+function turkishSummary(value: string) {
+  if (/[çğıöşü]|\b(?:icin|olarak|ile|uygulama|sistemi)\b/i.test(value)) return value;
+  const descriptions: [RegExp,string][] = [
+    [/image analysis platform/i,"Görselleri analiz eden bir platform."],
+    [/messaging and file sharing/i,"Mesajlaşmayı ve dosya paylaşımını destekleyen bir uygulama."],
+    [/habit tracking/i,"Günlük alışkanlıkları takip etmeye yarayan bir uygulama."],
+    [/rockfall early warning/i,"Kaya düşmesi riskini takip eden bir erken uyarı sistemi."],
+    [/attendance (?:tracking )?system/i,"Yoklama takibi için geliştirilen bir sistem."],
+    [/bilingual.*corporate website/i,"İki dilde hizmet veren kurumsal bir web sitesi."],
+  ];
+  return descriptions.find(([pattern])=>pattern.test(value))?.[1] || "";
+}
+
 export function projectGuide(question: string, selection: unknown, projects: PublicProject[], tr: boolean) {
   const q = words(question);
   const available = projects.filter(p => p.isPublished !== false && clean(p.name) === p.name && p.name);
@@ -38,12 +52,13 @@ export function projectGuide(question: string, selection: unknown, projects: Pub
   }
   const selected = named[0] || (relevant && available.find(p => p.name === selection));
   const describe = (p: PublicProject) => {
-    const summary = clean(p.description) || clean(p.spotlightDescription);
+    const description = clean(p.description) || clean(p.spotlightDescription);
+    const summary = tr ? turkishSummary(description) : description;
     const tools = clean(p.stack);
     const tech = tools ? (tr ? "Kullanılan teknolojiler" : "Tech stack") + " · " + tools : "";
-    const extra = clean(p.spotlightDescription);
+    const extra = tr ? turkishSummary(clean(p.spotlightDescription)) : clean(p.spotlightDescription);
     const facts = named.length > 1 ? [summary, tech] : stack ? [tech] :
-      details ? [extra || summary, tech, clean(p.metric)] : [summary || tech];
+      details ? [extra || summary, tech, tr ? "" : clean(p.metric)] : [summary || tech];
     return p.name + "\n" + (facts.filter(Boolean).join("\n") ||
       (tr ? "Bu bilgi proje kartında henüz yer almıyor." : "This detail isn’t listed on the project card yet."));
   };

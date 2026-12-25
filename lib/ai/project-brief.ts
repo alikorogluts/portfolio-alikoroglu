@@ -183,7 +183,7 @@ function handleOffer(clean: string, b: Brief, kind: ReturnType<typeof opportunit
 }
 
 // The browser holds only editable brief fields. Never put them in evidence or model prompts.
-export async function consult(question: string, previous: unknown, getProjects: () => Promise<Project[]>) {
+export async function consult(question: string, previous: unknown, getProjects: () => Promise<Project[]>, language?: "tr" | "en") {
   const q = normalize(question).replace(/[.!?]+$/, "");
   const parsed = schema.safeParse(previous);
   const active = parsed.success && !parsed.data.done;
@@ -224,6 +224,7 @@ export async function consult(question: string, previous: unknown, getProjects: 
     b.language = "tr";
   if (/job offer|hiring|join our team|open role|interview|recruiting|job opportunity|we have|we are/i.test(q))
     b.language = "en";
+  if (language) b.language = language;
   const tr = b.language === "tr";
   if (/^(iptal|vazgectim|cancel|stop|birak)[.! ]*$/.test(q))
     return { brief: null, answer: tr ? "Taslağı sildim." : "I cleared the draft." };

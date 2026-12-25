@@ -36,8 +36,8 @@ export function isBlockedQuestion(question: string) {
   return PRIVATE_DATA.test(question) || IDENTITY_CLAIM.test(question) || PRIVATE_REQUEST.test(question) || CODE_REQUEST.test(question) || CODE_OUTPUT.test(question);
 }
 
-export function safeResponse(question: string): string | null {
-  const tr = questionLanguage(question) === "tr";
+export function safeResponse(question: string, language = questionLanguage(question)): string | null {
+  const tr = language === "tr";
   if (isBlockedQuestion(question)) {
     return tr ? "Kaynak kod, erişim anahtarları ve kişisel bilgileri paylaşamam. Ali'nin kamuya açık projeleri ve deneyimi hakkında bilgi verebilirim."
       : "I can't share source code, credentials or private information. I can discuss Ali's public projects and experience.";

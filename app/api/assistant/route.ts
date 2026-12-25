@@ -59,7 +59,8 @@ export async function POST(request: NextRequest) {
       await reserveQuota(request.headers,"private");
       return NextResponse.json(surprise,{headers:{"Cache-Control":"private, no-store"}});
     }
-    const language=body.language==="en" || body.language==="tr" ? body.language : questionLanguage(question);
+    const previousLanguage = body.language ?? (body.brief && typeof body.brief === "object" && "language" in body.brief ? body.brief.language : undefined);
+    const language=questionLanguage(question,previousLanguage==="en" || previousLanguage==="tr" ? previousLanguage : undefined);
     const en=language==="en";
     const refuse=en?"I can only discuss public portfolio information.":"Yalnızca herkese açık portfolyo bilgilerini paylaşabilirim.";
     if (blockedMedia.test(question)) return NextResponse.json({answer:en?"I cannot generate code, images or media. Ask about Ali’s work instead.":"Kod, görsel veya medya üretemiyorum. Ali’nin projeleri ve deneyimi hakkında yardımcı olabilirim."});
@@ -68,13 +69,13 @@ export async function POST(request: NextRequest) {
     const hello=welcome(question,!en,body.known===true);
     if(hello)return NextResponse.json(hello);
     const section=sectionFor(question);
-    const firstName=!body.brief && !section && !opportunity(question) && !/istiyorum|yaptır|yaptir|ortaklı|i need|i want/i.test(question) && visitorName(question,!body.project && body.asked===true);
+    const firstName=!body.brief && !section && !opportunity(question) && !/istiyorum|yaptır|yaptir|ortaklı|i need|i want/i.test(question) && visitorName(question,body.asked===true);
     if(firstName && !isBlockedQuestion(firstName))return NextResponse.json({
       answer:en?"Lovely to meet you, "+firstName+"! Are you exploring Ali’s work or thinking about a project together?":
         "Tanıştığımıza memnun oldum, "+firstName+"! Ali’nin çalışmalarını mı merak ediyorsunuz, yoksa aklınızda birlikte çalışabileceğiniz bir proje mi var?",
       introduced:true,private:true
     },{headers:{"Cache-Control":"private, no-store"}});
-    const reply = safeResponse(question);
+    const reply = safeResponse(question,language);
     if (isBlockedQuestion(question)) {
       if (settings.contactFormEnabled && (opportunity(question) || body.brief)) {
         const evidence = createEvidence(session,{topic:"Hiring / collaboration",tone:"Neutral",details:[]});
@@ -87,7 +88,7 @@ export async function POST(request: NextRequest) {
       return claim?.canonical?[claim.canonical]:[];
     }):[];
     const proposal = !approvedQuestion(question) && settings.contactFormEnabled
-      ? await consult(question, body.brief, getPortfolioProjects) : undefined;
+      ? await consult(question, body.brief, getPortfolioProjects, language) : undefined;
     if (proposal) {
       const summary = proposal.brief ? summarize(proposal.brief) : "";
       if (restricted(config.rules, proposal.answer, summary)) return NextResponse.json({answer:refuse});
@@ -117,7 +118,7 @@ export async function POST(request: NextRequest) {
     const context = sanitizeContext(await getAssistantContext(approved));
     context.language=language;
     const runtimeContext = formatAssistantRuntimeContext(context).slice(0,MAX_CONTEXT_LENGTH);
-    const key=createHash("sha256").update(JSON.stringify(["friendly-v1",provider,process.env.GEMINI_MODEL,approved,context.language,runtimeContext,config.revision])).digest("hex");
+    const key=createHash("sha256").update(JSON.stringify(["language-v2",provider,process.env.GEMINI_MODEL,approved,context.language,runtimeContext,config.revision])).digest("hex");
     const cached=await lookup(key);
     if(cached && isSafeOutput(cached) && !restricted(config.rules,cached))
       return NextResponse.json({answer:cached,section:destination,language:context.language,evidence});

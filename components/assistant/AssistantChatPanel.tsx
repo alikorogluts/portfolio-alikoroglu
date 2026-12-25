@@ -69,14 +69,14 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
       lang="en"
       id="portfolio-assistant"
       role="dialog"
-      aria-label="Portfolio chat"
+      aria-label={p.turkish ? "Portfolyo sohbeti" : "Portfolio chat"}
       aria-modal={p.isMobile || undefined}
       onKeyDown={p.onPanelKeyDown}
       className={`${styles.panel} fixed z-[80] flex flex-col overflow-hidden border border-white/12 ${p.isMobile ? "inset-0 h-[100dvh] w-screen rounded-none border-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" : "bottom-6 right-6 h-[min(680px,calc(100dvh-3rem))] w-[min(432px,calc(100vw-3rem))] origin-bottom-right rounded-[28px]"}`}
     >
       <header className="flex h-[64px] shrink-0 items-center justify-between px-4 sm:px-5">
         {empty ? <span/> : <AssistantPet state={p.isLoading ? "thinking" : "idle"}/>}
-        <button ref={closeRef} type="button" onClick={p.onClose} aria-label="Close chat"
+        <button ref={closeRef} type="button" onClick={p.onClose} aria-label={p.turkish ? "Sohbeti kapat" : "Close chat"}
           className={`flex size-11 items-center justify-center rounded-full text-foreground/60 transition hover:bg-white/8 hover:text-foreground active:scale-95 motion-reduce:transform-none ${outline}`}>
           <X size={20} strokeWidth={1.6}/>
         </button>
@@ -87,13 +87,21 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
           <div className="flex min-h-full flex-col justify-center pb-4">
             <div className="mb-7 text-center">
               <div className="mb-3 flex justify-center"><AssistantPet size="large" animate/></div>
-              <h2 className="font-display text-[31px] leading-[1.1] tracking-tight text-foreground">{p.project ? "Let’s explore " + p.project : "Hi, how can I help?"}</h2>
+              <h2 className="font-display text-[31px] leading-[1.1] tracking-tight text-foreground">{p.turkish ? (p.project || "Merhaba, nasıl yardımcı olabilirim?") : p.project ? "Let’s explore " + p.project : "Hi, how can I help?"}</h2>
               <p className="mx-auto mt-3 max-w-[260px] text-[14px] leading-6 text-foreground/62">
-                {p.project ? "I can walk you through the project using Ali’s published notes." : "I’m Ali Köroğlu’s personal assistant. We can explore his work or talk about your next project."}
+                {p.turkish ? "Ali’nin projelerini inceleyebilir veya bir iş teklifini konuşabiliriz." : p.project ? "I can walk you through the project using Ali’s published notes." : "I’m Ali Köroğlu’s personal assistant. We can explore his work or talk about your next project."}
               </p>
             </div>
             <div className="grid gap-2">
-              {(p.project ? [
+              {(p.turkish ? (p.project ? [
+                {label:"Ne işe yarıyor?",question:"Ne işe yarıyor?",icon:FolderOpen},
+                {label:"Nasıl çalışıyor?",question:"Nasıl çalışıyor?",icon:BriefcaseBusiness},
+                {label:"Hangi teknolojiler kullanıldı?",question:"Hangi teknolojiler kullanıldı?",icon:Code2},
+              ] : [
+                {label:"Projeleri gör",question:"Projeleri",icon:FolderOpen},
+                {label:"Teknik yetenekler",question:"Yetenekleri",icon:Code2},
+                {label:"Ali ile çalış",question:"Ali ile çalışmak istiyorum",icon:BriefcaseBusiness},
+              ]) : p.project ? [
                 {label:"What does it do?",question:"What does it do?",icon:FolderOpen},
                 {label:"How does it work?",question:"How does it work?",icon:BriefcaseBusiness},
                 {label:"Which technologies does it use?",question:"Which technologies does it use?",icon:Code2},
@@ -131,7 +139,7 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
             </article>
           ))}
           {p.isLoading && (
-            <div role="status" aria-label="Preparing a reply" className="flex items-center gap-3">
+            <div role="status" aria-label={p.turkish ? "Yanıt hazırlanıyor" : "Preparing a reply"} className="flex items-center gap-3">
               <AssistantPet state="thinking"/>
               <span className="flex items-center gap-1.5 text-foreground/75" aria-hidden="true">
                 <span className={styles.thinkingDot}/><span className={styles.thinkingDot}/><span className={styles.thinkingDot}/>
@@ -152,7 +160,7 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
             <input name="website" hidden autoComplete="off" tabIndex={-1}/>
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-medium">{p.turkish ? "Ali ile iletişime geç" : "Contact Ali"}</h2>
-              <button type="button" onClick={() => p.setLeadOpen(false)} aria-label="Close contact form"
+              <button type="button" onClick={() => p.setLeadOpen(false)} aria-label={p.turkish ? "Formu kapat" : "Close contact form"}
                 className={`flex size-11 items-center justify-center rounded-full text-foreground/60 hover:bg-white/10 ${outline}`}><X size={17}/></button>
             </div>
             <label className="block space-y-2 text-xs text-foreground/70">{p.turkish ? "Ad soyad" : "Full name"}
@@ -198,12 +206,12 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
                 }
               }}
               className="min-h-10 max-h-[116px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-1 py-2.5 text-[16px] leading-5 text-foreground outline-none placeholder:text-foreground/45 sm:text-[14px]"
-              placeholder={p.turkish ? "Mesajınızı yazın…" : "Ask about Ali’s work…"} aria-label="Message"/>
+              placeholder={p.turkish ? "Mesajınızı yazın…" : "Ask about Ali’s work…"} aria-label={p.turkish ? "Mesaj" : "Message"}/>
             <button type="submit" disabled={p.isLoading || !p.input.trim()}
               className={`flex size-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition hover:bg-foreground/85 active:scale-95 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/30 motion-reduce:transform-none ${outline}`}
-              aria-label="Send message"><ArrowUp size={21} strokeWidth={2}/></button>
+              aria-label={p.turkish ? "Mesajı gönder" : "Send message"}><ArrowUp size={21} strokeWidth={2}/></button>
           </div>
-          <p className="mt-2.5 text-center text-[11px] leading-4 text-foreground/50">AI can be wrong. Please avoid sharing private information.</p>
+          <p className="mt-2.5 text-center text-[11px] leading-4 text-foreground/50">{p.turkish ? "Asistan yanılabilir. Lütfen özel bilgilerinizi paylaşmayın." : "AI can be wrong. Please avoid sharing private information."}</p>
         </form>
       )}
     </section>

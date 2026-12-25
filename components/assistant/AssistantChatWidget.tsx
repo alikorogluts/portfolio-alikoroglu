@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
-import { destinations, questionLanguage, visitorName, sectionFor, type Destination } from "@/lib/ai/conversation";
+import { destinations, questionLanguage, type Destination } from "@/lib/ai/conversation";
 import { useProjectFocus } from "./useProjectFocus";
 import { X } from "lucide-react";
 import { AssistantChatPanel } from "./AssistantChatPanel";
@@ -26,6 +26,7 @@ export function AssistantChatWidget() {
   const previousPrivateIndex = useRef<number | null>(null);
   const evidence = useRef<string[]>([]);
   const inFlight = useRef(false);
+  const conversationLanguage = useRef<"tr" | "en" | undefined>(undefined);
   const asked = useRef<"en" | "tr" | null>(null);
   const known = useRef(false);
   const privateEpoch = useRef(0);
@@ -102,6 +103,7 @@ export function AssistantChatWidget() {
     session.current = "";
     brief.current = null;
     setSummary("");
+    conversationLanguage.current = undefined;
     setTurkish(false);
     evidence.current = [];
     previousPrivateIndex.current = null;
@@ -125,8 +127,11 @@ export function AssistantChatWidget() {
     setInput("");
     const user = createMessage("user", privateTurn ? "Private message" : value, privateTurn);
     setMessages(current => [...current, user]);
-    const language = asked.current && !sectionFor(value) && visitorName(value,true) && !/^(?:i am|my name|ben|adım|adim) /i.test(value)
-      ? asked.current : questionLanguage(value);
+    const language = privateTurn ? conversationLanguage.current ?? "tr" : questionLanguage(value, conversationLanguage.current);
+    conversationLanguage.current = language;
+    const tr = language === "tr";
+    setTurkish(tr);
+    const offline = tr ? "Asistana ulaşılamıyor. Lütfen daha sonra tekrar deneyin." : OFFLINE;
     try {
       const response = await fetch("/api/assistant", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -139,11 +144,16 @@ export function AssistantChatWidget() {
       }
       if (!response.ok || typeof data?.answer !== "string") {
         if (response.status === 429) setRemaining(true);
-        setErrorMessage(response.status === 429 ? "Usage limit reached. Try again later or use the contact form."
+        setErrorMessage(tr ? (response.status === 429 ? "Kullanım sınırına ulaşıldı. İletişim formunu kullanabilirsiniz."
+          : response.status === 400 ? "Bu isteği yanıtlayamıyorum." : offline) : response.status === 429 ? "Usage limit reached. Try again later or use the contact form."
           : response.status === 400 ? "I can’t answer that request." : OFFLINE);
         return;
       }
       setRemaining(false);
+      if (data.note || data.greeting) {
+        conversationLanguage.current = "tr";
+        setTurkish(true);
+      }
       greeting.current = data.greeting ?? null;
       asked.current = data.asksName ? language : null;
       if(data.introduced || data.private) known.current = true;
@@ -155,7 +165,7 @@ export function AssistantChatWidget() {
           setProject("");
           brief.current = data.brief;
           setSummary(data.summary ?? "");
-          setTurkish(data.language === "tr");
+
         }
         evidence.current = [...evidence.current, data.evidence].slice(-20);
         setPublicTurn(true);
@@ -171,7 +181,7 @@ export function AssistantChatWidget() {
         answer.tr = language === "tr";
       }
       setMessages(current => [...current, answer]);
-    } catch { if (!privateTurn || epoch === privateEpoch.current) setErrorMessage(OFFLINE); }
+    } catch { if (!privateTurn || epoch === privateEpoch.current) setErrorMessage(offline); }
     finally {
       inFlight.current = false;
       setIsLoading(false);

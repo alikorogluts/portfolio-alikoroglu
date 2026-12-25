@@ -80,3 +80,19 @@ assert.equal(projectGuide("Draft App nedir?", "", cards, true), undefined);
 assert.match(projectGuide("Which projects use React?", "", cards, false)?.answer || "", /North Map, Sky Desk$/);
 assert.doesNotMatch(projectGuide("North Map nedir?", "", [{...cards[0],description:"<script>unsafe</script>"}], true)?.answer || "", /unsafe/);
 console.log("Published project selection, comparison, filtering and privacy checks passed.");
+
+for (const typo of ["merahaba", "merhba", "Meraba!", "slm", "mrb", "merhabaa 👋"]) {
+  assert.equal(questionLanguage(typo,"en"), "tr");
+  assert.ok(welcome(typo,true,false)?.asksName);
+}
+assert.equal(visitorName("ali",true),"Ali");
+assert.equal(visitorName("Ali",false),undefined);
+for (const short of ["Ali","TruvaLens","Junior .NET Backend","Remote","30.000 TL","?"]) {
+  assert.equal(questionLanguage(short,"tr"),"tr");
+  assert.equal(questionLanguage(short,"en"),"en");
+}
+assert.equal(questionLanguage("English please","tr"),"en");
+assert.equal(questionLanguage("Türkçe devam edelim","en"),"tr");
+assert.match(safeResponse("???","tr") || "", /Şimdilik/);
+assert.doesNotMatch(projectGuide("North Map nedir?", "", cards, true)?.answer || "", /Maps bus stops/);
+console.log("Bilingual continuity, introductions and greeting typo checks passed.");
