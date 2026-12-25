@@ -12,7 +12,7 @@ export function plain(value: string) {
     .trim().replace(/[.!?]+$/,"").replace(/\s+/g," ");
 }
 export function questionLanguage(question: string): "tr" | "en" {
-  return /\b(?:merhaba|selam|selamlar|sen|tanit|yapabilirsin|sagol|deneyimini|gosterir|anlatir|beni|deneyimleri|iletisime|calisti|calistigi|yetenekleri|projelerine|kimsin|kendini|adim|benim|tesekkurler|projelerini|becerileri|nerede|nasilsin|tesekkur|gunaydin|iletisim|ne|hangi|nasil|kim|kimdir|ben|kod|ver|goster|paylas|proje(?:ler|leri)?|bilgi|teklif|sifre|seni|yaz|lutfen|peki|nedir|anlat|devam|teknoloji(?:ler|leri)?|kullaniyor|deneyim|yetenek|calisiyor)\b/i.test(plain(question)) || /[çğıöşü]/i.test(question) ? "tr" : "en";
+  return /\b(?:karsilastir|detaylandir|altyapisi|mimarisi|merhaba|selam|selamlar|sen|tanit|yapabilirsin|sagol|deneyimini|gosterir|anlatir|beni|deneyimleri|iletisime|calisti|calistigi|yetenekleri|projelerine|kimsin|kendini|adim|benim|tesekkurler|projelerini|becerileri|nerede|nasilsin|tesekkur|gunaydin|iletisim|ne|hangi|nasil|kim|kimdir|ben|kod|ver|goster|paylas|proje(?:ler|leri)?|bilgi|teklif|sifre|seni|yaz|lutfen|peki|nedir|anlat|devam|teknoloji(?:ler|leri)?|kullaniyor|deneyim|yetenek|calisiyor)\b/i.test(plain(question)) || /[çğıöşü]/i.test(question) ? "tr" : "en";
 }
 
 export function introduction(value: string) {
@@ -45,4 +45,8 @@ export function visitorName(value:string, asked:boolean) {
   if (!/^\p{L}[\p{L}’'-]{1,28}(?: \p{L}[\p{L}’'-]{1,28}){0,2}$/u.test(name))return;
   if (/\b(no|hayir|skip|gec|yok|evet|yes|please|goster|anlat|devam|tell|show|what|how|neden|kim|kimsin|merhaba|selam|hello|hi|ben|ali|a|an|bir|developer|recruiter|ogrenci|muhendis|istemiyorum|yardim|kod|code)\b/.test(plain(name)))return;
   return name.split(" ")[0];
+}
+
+export function projectAnchor(name: string) {
+  return "project-" + Array.from(name, char => char.codePointAt(0)?.toString(36)).join("-");
 }

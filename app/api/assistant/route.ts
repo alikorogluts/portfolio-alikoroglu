@@ -1,4 +1,5 @@
-import { personalGreeting } from "@/lib/ai/personal-greeting";
+import { projectGuide } from "@/lib/ai/project-guide";
+import { aliNote, personalGreeting } from "@/lib/ai/personal-greeting";
 import { guide } from "@/lib/ai/site-guide";
 import { sectionFor, visitorName, welcome, plain } from "@/lib/ai/conversation";
 import { notifyOwner } from "@/lib/notify-owner";
@@ -12,7 +13,7 @@ import { formatAssistantRuntimeContext } from "@/lib/ai/assistant-context-format
 import { generateGeminiAnswer, GeminiRequestError } from "@/lib/ai/gemini-provider";
 import { assistantEnabled, createEvidence, privateReply, RateLimitError, readLimitedBody, reserveQuota, sessionIdentity } from "@/lib/ai/assistant-control";
 import { assessQuestion, isBlockedQuestion, isPrivateInput, isSafeOutput, MAX_CONTEXT_LENGTH, MAX_QUESTION_LENGTH, safeResponse, sanitizeContext, questionLanguage } from "@/lib/ai/assistant-policy";
-import { getSiteSettings } from "@/lib/portfolio-data";
+import { getPortfolioProjects, getSiteSettings } from "@/lib/portfolio-data";
 
 export const runtime = "nodejs";
 
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
   if (origin && origin !== request.nextUrl.origin) return jsonError("Invalid origin",403);
   const rawBody = await readLimitedBody(request,10000);
   if (!rawBody || rawBody.length > 10000) return jsonError("Geçersiz istek.",400);
-  let body: {question?: unknown; sessionId?: unknown; known?:unknown; asked?:unknown; history?:unknown; language?:unknown; previousPrivateIndex?: unknown};
+  let body: {project?:unknown; question?: unknown; sessionId?: unknown; known?:unknown; asked?:unknown; history?:unknown; language?:unknown; previousPrivateIndex?: unknown};
   try { body = JSON.parse(rawBody); } catch { return jsonError("Geçersiz istek.",400); }
   if (!body || typeof body !== "object") return jsonError("Geçersiz istek.",400);
   const question = typeof body.question === "string" ? body.question.trim() : "";
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
     if (isPrivateInput(question)) {
       await reserveQuota(request.headers,"private");
       const response = privateReply(question,body.previousPrivateIndex,readReplies(config.replies));
-      return response ? NextResponse.json({...response,private:true}) : jsonError("Bu isteğe cevap veremiyorum.",400);
+      return response ? NextResponse.json(aliNote(response.answer,response.privateReplyIndex),{headers:{"Cache-Control":"private, no-store"}}) : jsonError("Bu isteğe cevap veremiyorum.",400);
     }
     const surprise=personalGreeting(question,body.previousPrivateIndex);
     if(surprise){
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest) {
     const hello=welcome(question,!en,body.known===true);
     if(hello)return NextResponse.json(hello);
     const section=sectionFor(question);
-    const firstName=!section && visitorName(question,body.asked===true);
+    const firstName=!section && visitorName(question,!body.project && body.asked===true);
     if(firstName && !isBlockedQuestion(firstName))return NextResponse.json({
       answer:en?"Lovely to meet you, "+firstName+"! Are you exploring Ali’s work or thinking about a project together?":
         "Tanıştığımıza memnun oldum, "+firstName+"! Ali’nin çalışmalarını mı merak ediyorsunuz, yoksa aklınızda birlikte çalışabileceğiniz bir proje mi var?",
@@ -78,6 +79,13 @@ export async function POST(request: NextRequest) {
       const claim=typeof token==="string"?verifyEvidence(session,token):null;
       return claim?.canonical?[claim.canonical]:[];
     }):[];
+    const projectReply = projectGuide(question, body.project, await getPortfolioProjects(), !en);
+    if (projectReply) {
+      const {answer, project} = projectReply;
+      if (!isSafeOutput(answer) || restricted(config.rules,answer,project || "")) return NextResponse.json({answer:refuse});
+      const evidence = createEvidence(session, assessQuestion("project " + (project || "comparison")));
+      return NextResponse.json({...projectReply,section:"projects",evidence});
+    }
     const approved=followUp(question,history) || approvedQuestion(question);
     if(restricted(config.rules,question,approved||""))return NextResponse.json({answer:refuse});
     const assessment = assessQuestion(approved||question);

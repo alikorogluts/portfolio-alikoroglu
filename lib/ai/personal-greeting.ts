@@ -15,6 +15,12 @@ export function personalGreeting(question:string, last:unknown) {
     if(replies.length<2)return;
     const choices=replies.map((_,i)=>i).filter(i=>i!==last);
     const index=choices[randomInt(choices.length)];
-    return {answer:replies[index],private:true,privateReplyIndex:index};
+    return aliNote(replies[index],index);
   } catch {return;}
+}
+
+export function aliNote(message: string, privateReplyIndex: number) {
+  // Older configurations wrapped the author's words in an assistant greeting.
+  const note = message.match(/“([^”]+)”/u)?.[1] || message.trim();
+  return { answer: "Ali’nin sana bir notu var.", note, private: true, privateReplyIndex };
 }

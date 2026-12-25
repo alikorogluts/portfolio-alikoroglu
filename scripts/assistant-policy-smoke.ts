@@ -1,3 +1,4 @@
+import { projectGuide } from "../lib/ai/project-guide";
 import { strict as assert } from "node:assert";
 import { assessQuestion, isBlockedQuestion, isPrivateInput, isSafeOutput, safeResponse, sanitizeContext } from "../lib/ai/assistant-policy";
 
@@ -65,3 +66,17 @@ assert.equal(visitorName("Ada",false),undefined);
 assert.equal(introduction("Merhaba, ben Çiğdem Şen!"),"cigdem sen");
 
 assert.equal(questionLanguage("Ali kimdir?"),"tr");
+
+const cards = [
+  {name:"North Map", label:"Maps", description:"Maps bus stops.", stack:"React, Postgres", metric:""},
+  {name:"Sky Desk", label:"Bookings", description:"Books seats.", stack:"React, Go", metric:""},
+  {name:"Draft App", label:"Draft", description:"Hidden.", stack:"React", metric:"", isPublished:false},
+];
+assert.match(projectGuide("How does it work?", "North Map", cards, false)?.answer || "", /Postgres/);
+assert.equal(projectGuide("Sky Desk nedir?", "North Map", cards, true)?.project, "Sky Desk");
+assert.match(projectGuide("North Map ve Sky Desk karşılaştır", "", cards, true)?.answer || "", /Ortak teknolojiler · React/);
+assert.equal(projectGuide("What does it do?", "Draft App", cards, false), undefined);
+assert.equal(projectGuide("Draft App nedir?", "", cards, true), undefined);
+assert.match(projectGuide("Which projects use React?", "", cards, false)?.answer || "", /North Map, Sky Desk$/);
+assert.doesNotMatch(projectGuide("North Map nedir?", "", [{...cards[0],description:"<script>unsafe</script>"}], true)?.answer || "", /unsafe/);
+console.log("Published project selection, comparison, filtering and privacy checks passed.");

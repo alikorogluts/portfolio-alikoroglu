@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { ExternalLink, Github } from "lucide-react";
+import { projectAnchor } from "@/lib/ai/conversation";
+import { ExternalLink, Github, MessageCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -30,7 +31,7 @@ const regions = [
   { name: "Messaging", nodes: 1, status: "RabbitMQ" },
 ];
 
-export function InfrastructureSection({ projects: projectItems }: { projects: ProjectItem[] }) {
+export function InfrastructureSection({ projects: projectItems, chat }: { chat?: boolean; projects: ProjectItem[] }) {
   const [isVisible, setIsVisible] = useState(false);
   const [activeRegion, setActiveRegion] = useState(0);
   const sectionRef = useRef<HTMLElement>(null);
@@ -69,7 +70,7 @@ export function InfrastructureSection({ projects: projectItems }: { projects: Pr
       <div className="max-w-[1400px] mx-auto px-6 lg:px-12">
         {/* Header */}
         {spotlightProject ? (
-        <div className="mb-20">
+        <div id={projectAnchor(spotlightProject.name)} data-chat-project={spotlightProject.name} className="mb-20 scroll-mt-24">
           <span className={`inline-flex items-center gap-4 text-sm font-mono text-muted-foreground mb-8 transition-all duration-700 ${
             isVisible ? "opacity-100" : "opacity-0"
           }`}>
@@ -104,7 +105,7 @@ export function InfrastructureSection({ projects: projectItems }: { projects: Pr
               }`}>
                 {spotlightDescription}
               </p>
-              <ProjectLinks project={spotlightProject} className="mt-8" />
+              <ProjectLinks chat={chat} project={spotlightProject} className="mt-8" />
             </div>
           </div>
         </div>
@@ -232,13 +233,13 @@ export function InfrastructureSection({ projects: projectItems }: { projects: Pr
           isVisible ? "opacity-100" : "opacity-0"
         }`}>
           {displayProjects.map((project) => (
-            <div key={project.name} className="p-6 lg:p-8 border border-foreground/10 bg-foreground/[0.02]">
+            <div key={project.name} id={projectAnchor(project.name)} data-chat-project={project.name} className="scroll-mt-24 p-6 lg:p-8 border border-foreground/10 bg-foreground/[0.02]">
               <ProjectCover src={project.coverImageUrl} alt={`${project.name} cover`} className="mb-5 aspect-video w-full object-cover" />
               <span className="text-xs font-mono text-muted-foreground">{project.label}</span>
               <h3 className="text-2xl lg:text-3xl font-display mt-3 mb-4">{project.name}</h3>
               <p className="text-sm text-muted-foreground leading-relaxed mb-6">{project.description}</p>
               <p className="text-xs font-mono text-muted-foreground">{project.stack}</p>
-              <ProjectLinks project={project} className="mt-6" />
+              <ProjectLinks chat={chat} project={project} className="mt-6" />
             </div>
           ))}
         </div>
@@ -247,11 +248,15 @@ export function InfrastructureSection({ projects: projectItems }: { projects: Pr
   );
 }
 
-function ProjectLinks({ project, className = "" }: { project: ProjectItem; className?: string }) {
-  if (!project.githubUrl && !project.demoUrl) return null;
+function ProjectLinks({ project, chat, className = "" }: { chat?: boolean; project: ProjectItem; className?: string }) {
+  if (!chat && !project.githubUrl && !project.demoUrl) return null;
 
   return (
     <div className={`flex flex-wrap gap-3 ${className}`}>
+      {chat && <Button type="button" size="sm" variant="ghost" className="rounded-full border border-foreground/15"
+        onClick={() => window.dispatchEvent(new CustomEvent("portfolio:ask", {detail: project.name}))}>
+        <MessageCircle size={15}/> Ask about this project
+      </Button>}
       {project.githubUrl ? (
         <Button asChild size="sm" variant="outline" className="border-foreground/15 bg-foreground/[0.02] text-foreground hover:bg-foreground/[0.06]">
           <a href={project.githubUrl} target="_blank" rel="noreferrer">

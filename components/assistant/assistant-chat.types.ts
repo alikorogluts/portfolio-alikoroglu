@@ -4,6 +4,8 @@ export type AssistantChatMessage = {
   content: string;
   private?: boolean;
   section?: import("@/lib/ai/conversation").Destination;
+  project?: string;
+  note?: string;
   tr?: boolean;
 };
 

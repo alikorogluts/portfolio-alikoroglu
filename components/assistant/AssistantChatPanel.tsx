@@ -3,7 +3,7 @@
 import { type FormEvent, type KeyboardEvent, type RefObject, useEffect, useRef } from "react";
 import { ArrowUp, ArrowUpRight, BriefcaseBusiness, Check, Code2, FolderOpen, X } from "lucide-react";
 import type { AssistantChatMessage } from "./assistant-chat.types";
-import { destinations } from "@/lib/ai/conversation";
+import { destinations, projectAnchor } from "@/lib/ai/conversation";
 import { AssistantPet } from "./AssistantPet";
 import styles from "./assistant-chat.module.css";
 
@@ -14,6 +14,8 @@ const suggestions = [
 ];
 
 type Props = {
+  project: string;
+  clearProject: () => void;
   inputRef: RefObject<HTMLTextAreaElement | null>;
   messages: AssistantChatMessage[];
   input: string;
@@ -83,13 +85,17 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
           <div className="flex min-h-full flex-col justify-center pb-4">
             <div className="mb-7 text-center">
               <div className="mb-3 flex justify-center"><AssistantPet size="large" animate/></div>
-              <h2 className="font-display text-[31px] leading-[1.1] tracking-tight text-foreground">Hi, how can I help?</h2>
+              <h2 className="font-display text-[31px] leading-[1.1] tracking-tight text-foreground">{p.project ? "Let’s explore " + p.project : "Hi, how can I help?"}</h2>
               <p className="mx-auto mt-3 max-w-[260px] text-[14px] leading-6 text-foreground/62">
-                I’m Ali Köroğlu’s personal assistant. We can explore his work or talk about your next project.
+                {p.project ? "I can walk you through the project using Ali’s published notes." : "I’m Ali Köroğlu’s personal assistant. We can explore his work or talk about your next project."}
               </p>
             </div>
             <div className="grid gap-2">
-              {suggestions.map(({label, question, icon: Icon}) => (
+              {(p.project ? [
+                {label:"What does it do?",question:"What does it do?",icon:FolderOpen},
+                {label:"How does it work?",question:"How does it work?",icon:BriefcaseBusiness},
+                {label:"Which technologies does it use?",question:"Which technologies does it use?",icon:Code2},
+              ] : suggestions).map(({label, question, icon: Icon}) => (
                 <button key={question} type="button" onClick={() => p.onSuggestion(question)}
                   className={`group flex min-h-12 items-center gap-3 rounded-[15px] border border-white/10 bg-white/[0.035] px-3.5 py-2.5 text-left text-[14px] text-foreground/90 transition hover:-translate-y-0.5 hover:border-white/24 hover:bg-white/[0.065] active:scale-[.99] motion-reduce:transform-none ${outline}`}>
                   <Icon size={17} strokeWidth={1.65} className="shrink-0 text-foreground/55"/>
@@ -111,9 +117,13 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
               <AssistantPet/>
               <div className="min-w-0 flex-1 pt-1.5 pr-1">
                 <p className="whitespace-pre-wrap break-words text-[14px] leading-[1.8] text-foreground/90">{m.content}</p>
-                {m.section && <a href={"#"+m.section} onClick={p.onClose}
+                {m.note && <blockquote lang="tr" className="mt-3 rounded-2xl border border-foreground/10 bg-foreground/[.04] p-4">
+                  <p className="whitespace-pre-wrap break-words font-serif text-lg leading-relaxed">“{m.note}”</p>
+                  <cite className="mt-3 block text-right text-sm not-italic text-foreground/70">— Ali</cite>
+                </blockquote>}
+                {m.section && <a href={"#"+(m.project ? projectAnchor(m.project) : m.section)} onClick={p.onClose}
                   className={`mt-2 inline-flex min-h-11 items-center gap-2 text-sm underline decoration-white/30 underline-offset-4 hover:decoration-white ${outline}`}>
-                  {destinations[m.section][m.tr ? 1 : 0]} <ArrowUpRight size={15}/>
+                  {m.project || destinations[m.section][m.tr ? 1 : 0]} <ArrowUpRight size={15}/>
                 </a>}
               </div>
             </article>
@@ -173,6 +183,10 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
 
       {!p.sent && !p.leadOpen && (
         <form onSubmit={p.onSubmit} className="shrink-0 px-4 pb-3 pt-2 sm:px-5">
+          {p.project && <button type="button" onClick={p.clearProject} disabled={p.isLoading} aria-label={"Clear project: " + p.project}
+            className="mb-2 flex max-w-full items-center gap-2 rounded-full bg-foreground/[.07] px-3 py-2 text-xs">
+            <FolderOpen size={14}/><span className="truncate">{p.project}</span><X size={13}/>
+          </button>}
           <div className="flex items-end gap-2 rounded-[27px] border border-white/15 bg-white/[0.055] p-1.5 pl-3 transition focus-within:border-white/40">
             <textarea ref={inputRef} value={p.input} rows={1} maxLength={400} onChange={e => p.onInputChange(e.target.value)}
               onKeyDown={e => {

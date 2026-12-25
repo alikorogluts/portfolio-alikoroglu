@@ -75,7 +75,7 @@ export default async function Home() {
       <HeroSection profile={profile} hero={hero} settings={settings} />
       <FeaturesSection />
       <HowItWorksSection experience={experience} />
-      <InfrastructureSection projects={projects} />
+      <InfrastructureSection chat={assistantEnabled()} projects={projects} />
       <MetricsSection highlights={highlights} />
       <IntegrationsSection profile={profile} skillGroups={skillGroups} />
       <SecuritySection />

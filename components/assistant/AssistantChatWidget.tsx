@@ -2,6 +2,8 @@
 
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { destinations, questionLanguage, visitorName, sectionFor, type Destination } from "@/lib/ai/conversation";
+import { useProjectFocus } from "./useProjectFocus";
+import { X } from "lucide-react";
 import { AssistantChatPanel } from "./AssistantChatPanel";
 import { AssistantPet } from "./AssistantPet";
 import type { AssistantChatMessage } from "./assistant-chat.types";
@@ -28,6 +30,9 @@ export function AssistantChatWidget() {
   const known = useRef(false);
   const privateEpoch = useRef(0);
   const [isOpen, setIsOpen] = useState(false);
+  const [project, setProject] = useState("");
+  const [dismissed, setDismissed] = useState(false);
+  const hint = useProjectFocus(!isOpen && !dismissed);
   const [isMobile, setIsMobile] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<AssistantChatMessage[]>([]);
@@ -39,6 +44,24 @@ export function AssistantChatWidget() {
   const [leadError, setLeadError] = useState<string | null>(null);
   const [publicTurn, setPublicTurn] = useState(false);
   const [remaining, setRemaining] = useState(false);
+
+  const openProject = useCallback((name: string) => {
+    if (inFlight.current || isSaving || leadOpen || sent) {
+      setIsOpen(true);
+      return;
+    }
+    setDismissed(true);
+    setProject(name);
+    setIsOpen(true);
+  }, [isSaving, leadOpen, sent]);
+
+  useEffect(() => {
+    const ask = (event: Event) => {
+      if (event instanceof CustomEvent && typeof event.detail === "string") openProject(event.detail);
+    };
+    window.addEventListener("portfolio:ask", ask);
+    return () => window.removeEventListener("portfolio:ask", ask);
+  }, [openProject]);
 
   useEffect(() => {
     const query = window.matchMedia("(max-width:640px)");
@@ -69,6 +92,7 @@ export function AssistantChatWidget() {
     if (inFlight.current || isSaving) return;
     asked.current = null;
     known.current = false;
+    setProject("");
     session.current = "";
     evidence.current = [];
     previousPrivateIndex.current = null;
@@ -97,7 +121,7 @@ export function AssistantChatWidget() {
     try {
       const response = await fetch("/api/assistant", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: value, known: known.current, asked: !!asked.current, language, history: privateTurn ? [] : evidence.current.slice(-4), sessionId: getSession(), previousPrivateIndex: previousPrivateIndex.current }),
+        body: JSON.stringify({ question: value, project: privateTurn ? undefined : project, known: known.current, asked: !!asked.current, language, history: privateTurn ? [] : evidence.current.slice(-4), sessionId: getSession(), previousPrivateIndex: previousPrivateIndex.current }),
       });
       const data = await response.json().catch(() => null);
       if ((privateTurn || data?.private === true) && epoch !== privateEpoch.current) {
@@ -121,6 +145,11 @@ export function AssistantChatWidget() {
         setPublicTurn(true);
       }
       const answer = createMessage("assistant", data.answer, privateTurn || data.private === true);
+      if (data.private && typeof data.note === "string") answer.note = data.note;
+      if (typeof data.project === "string") {
+        answer.project = data.project;
+        setProject(data.project);
+      } else if (data.section) setProject("");
       if (typeof data.section === "string" && Object.hasOwn(destinations,data.section)) {
         answer.section = data.section as Destination;
         answer.tr = language === "tr";
@@ -171,6 +200,7 @@ export function AssistantChatWidget() {
 
   return <>
     {isOpen && <AssistantChatPanel
+      project={project} clearProject={() => setProject("")}
       inputRef={inputRef} messages={messages} input={input} isLoading={isLoading}
       errorMessage={errorMessage} isMobile={isMobile}
       onInputChange={setInput}
@@ -180,9 +210,15 @@ export function AssistantChatWidget() {
       onLeadSubmit={submitLead} isSaving={isSaving} leadError={leadError} sent={sent}
       publicTurn={publicTurn} limitReached={remaining}
     />}
+    {hint && <div className="fixed bottom-24 right-5 z-[79] flex max-w-[calc(100vw-2.5rem)] items-center rounded-2xl border border-foreground/15 bg-card px-2 text-foreground shadow-xl sm:right-6">
+      <button type="button" className="min-w-0 truncate px-2 py-3 text-sm" onClick={() => openProject(hint)}>
+        Curious about <strong className="font-medium">{hint}</strong>?
+      </button>
+      <button type="button" aria-label="Dismiss project suggestion" className="shrink-0 rounded-full p-3 hover:bg-foreground/10" onClick={() => setDismissed(true)}><X size={15}/></button>
+    </div>}
     {!isOpen && <button type="button" ref={launcherRef}
       className="group fixed bottom-5 right-5 z-[79] flex h-[56px] items-center gap-2 rounded-full border border-white/15 bg-card pl-2 pr-4 text-foreground shadow-[0_8px_30px_-6px_rgba(0,0,0,.65)] transition hover:-translate-y-0.5 hover:border-white/35 active:scale-[.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/80 motion-reduce:transform-none sm:bottom-6 sm:right-6"
-      onClick={() => setIsOpen(true)} aria-label="Open chat" aria-haspopup="dialog" aria-expanded={isOpen}>
+      onClick={() => openProject(hint || project)} aria-label="Open chat" aria-haspopup="dialog" aria-expanded={isOpen}>
       <AssistantPet/>
       <span className="text-[14px] font-medium tracking-tight">Chat</span>
     </button>}
