@@ -30,18 +30,11 @@
   overflow: visible;
   filter: drop-shadow(0 3px 5px rgb(0 0 0 / .18));
 }
-.petEye {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.pet[data-state="thinking"] .petEye {
-  transform: scaleY(.55);
+.pet[data-state="thinking"] .petBody {
+  animation: mark-turn 5s linear infinite;
 }
 .pet[data-animate="true"] .petBody {
-  animation: pet-hello 1.9s cubic-bezier(.35,.05,.3,1) both;
-}
-.pet[data-animate="true"] .petEye {
-  animation: pet-blink 1.9s ease both;
+  animation: mark-in 450ms ease-out both;
 }
 .message {
   animation: message-enter 180ms ease-out both;
@@ -66,21 +59,19 @@
   from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
 }
-@keyframes pet-hello {
-  0%,100% { transform: translateY(0); }
-  30%,60% { transform: translateY(-4px); }
-  45% { transform: translateY(-1px); }
+@keyframes mark-turn {
+  to { transform: rotate(360deg); }
 }
-@keyframes pet-blink {
-  0%, 39%, 51%, 100% { transform: scaleY(1); }
-  45% { transform: scaleY(.14); }
+@keyframes mark-in {
+  from { transform: rotate(-30deg) scale(.88); opacity: 0; }
+  to { transform: rotate(0) scale(1); opacity: 1; }
 }
 @keyframes think {
   0%, 70%, 100% { opacity: .28; transform: scale(.83); }
   35% { opacity: .95; transform: scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .panel, .message, .petBody, .petEye, .thinkingDot {
+  .panel, .message, .petBody, .thinkingDot {
     animation: none !important;
   }
   .thinkingDot { opacity: .7; }

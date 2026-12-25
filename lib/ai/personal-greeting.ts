@@ -16,7 +16,7 @@ export function personalGreeting(question: string, last: unknown, session: strin
   const matches = [name, name.replace(/['’]?(?:im|um)$/, "")].some(
     (v) => createHash("sha256").update(v).digest("hex") === digest,
   );
-  if (matches && !token) {
+  if (matches && (!token || (typeof token === "string" && token.startsWith("more:")))) {
     const first = name.split(" ")[0];
     const payload = first + "." + (Date.now() + 180000);
     return {
@@ -26,13 +26,27 @@ export function personalGreeting(question: string, last: unknown, session: strin
     };
   }
   if (typeof token !== "string") return;
-  const [first, expires, signature] = token.split(".");
+  const more = token.startsWith("more:");
+  if (
+    more &&
+    !/^(?:(?:ali['’]?nin |bana )?baska(?: bir)? (?:mesaj|not)\w*(?: daha)? var ?mi(?: bana)?|bir (?:tane )?daha(?: (?:goster|oku|var ?mi))?|diger (?:not|mesaj)\w*|baska(?: var ?mi)?|another (?:message|note)|one more)$/.test(
+      plain(question),
+    )
+  )
+    return;
+  const [first, expires, signature] = (more ? token.slice(5) : token).split(".");
   const miss = { answer: "Bu kez bilemedin. İstersen yeniden tanışabiliriz.", private: true };
-  if (!first || Number(expires) < Date.now() || sign(first + "." + expires) !== signature) return miss;
+  if (
+    !first ||
+    Number(expires) < Date.now() ||
+    sign((more ? "more:" : "") + first + "." + expires) !== signature
+  )
+    return miss;
   const answer = plain(question)
     .replace(/[^a-z ]/g, "")
     .trim();
   if (
+    !more &&
     !matches &&
     ![
       first,
@@ -61,7 +75,10 @@ export function personalGreeting(question: string, last: unknown, session: strin
     const index = choices[randomInt(choices.length)];
     const display = first.charAt(0).toLocaleUpperCase("tr") + first.slice(1);
     const note = aliNote(replies[index], index);
-    return { ...note, note: "Ben en çok " + display + "’yi seviyorum. 🤍\n" + note.note };
+    const payload = "more:" + first + "." + expires;
+    const greeting = payload + "." + sign(payload);
+    if (more) return { ...note, greeting, answer: "Ali’nin sana bir notu daha var. 🤍" };
+    return { ...note, greeting, note: "Ben en çok " + display + "’yi seviyorum. 🤍\n" + note.note };
   } catch {
     return miss;
   }

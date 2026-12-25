@@ -18,6 +18,9 @@ const field = z
 const schema = z
   .object({
     language: z.enum(["tr", "en"]),
+    kind: z.enum(["interest", "job"]).optional(),
+    role: field.optional(),
+    workplace: field.optional(),
     sector: field.optional(),
     need: field.optional(),
     budget: field.optional(),
@@ -77,6 +80,18 @@ function reference(brief: Brief, projects: Project[]) {
 }
 
 export function summarize(b: Brief) {
+  if (b.kind === "interest")
+    return b.language === "tr" ? "Ali ile çalışma talebi" : "Interested in working with Ali";
+  if (b.kind === "job") {
+    const tr = b.language === "tr";
+    return [
+      tr ? "İş teklifi" : "Job offer",
+      b.role && (tr ? "Pozisyon: " : "Role: ") + b.role,
+      b.workplace && (tr ? "Çalışma koşulları: " : "Work arrangements: ") + b.workplace,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
   const labels =
     b.language === "tr"
       ? ["Sektör", "İhtiyaç", "Bütçe", "Hedef tarih"]
@@ -87,12 +102,95 @@ export function summarize(b: Brief) {
     .join("\n");
 }
 
+// Distinguish employers from prospective clients even with informal word order.
+const job =
+  /\b(?:is ?te[kc]l(?:if|fi)|is ?firsat|ise ?al|is oner|is vermek|is gorusme|mulakat|pozisyon|kadromuz|ekibimize|ekibe katil|sirketimizde calis|hiring|job offer|job opportunity|job opening|join (?:our|my) team|interview|full[ -]?time|tam zamanli|open role|recruiting)\w*|(?:developer|muhendis|yazilimci|gelistirici).{0,25}ariyoruz/;
+const partnership =
+  /\bis ?yap(?:mak|alim|abilir|acag|sak)|\bis ?birlig|\bberaber calis|\bbirlikte calis|\bcalismak ist|\bali(?:y?le|yla| ile) (?:bir )?(?:is|calis)|\bali.{0,24}(?:calisabilir|calisalim|isimiz var)|\bortak (?:is|proje)|\bbir is(?:im|imiz)? var|\b(?:work with ali|hire ali|partner with ali|collaborat\w*)\b/;
+const role =
+  /backend|front[ -]?end|full[ -]?stack|developer|engineer|gelistirici|muhendis|yazilimci|\.net|devops/;
+const arrangements =
+  /uzaktan|remote|hibrit|hybrid|ofis|on[ -]?site|yerinde|part[ -]?time|tam zamanli|full[ -]?time/;
+function words(q: string) {
+  return normalize(q)
+    .replace(/['’]/g, "")
+    .replace(/[,!?;:]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+export function opportunity(question: string) {
+  const text = words(question);
+  if (
+    /ne is yap|hangi is|istemiyorum|istemiyoruz|not hiring|don't want|dont want|teklifim yok|is ariyorum|is ariyor mu/.test(
+      text,
+    )
+  )
+    return;
+  if (job.test(text)) return "job";
+  if (partnership.test(text)) return "interest";
+}
+
+function handleOffer(clean: string, b: Brief, kind: ReturnType<typeof opportunity>, active: boolean) {
+  const text = words(clean);
+  const tr = b.language === "tr";
+  const offer =
+    kind === "job" ||
+    (active && b.kind === "interest" && (/^(?:is|job|pozisyon|istihdam)$/.test(text) || role.test(text)));
+  if (!offer && b.kind !== "job" && (service.test(text) || /proje|project|freelance|yaptir/.test(text)))
+    return;
+  if (offer && b.kind !== "job") b = { language: b.language, kind: "job" };
+  if (!b.kind && kind === "interest") b = { language: b.language, kind: "interest" };
+  if (b.kind === "interest") {
+    if (!kind && active) return;
+    return {
+      brief: b,
+      answer: tr
+        ? "Ali ile çalışmak istemenize sevindim. Bir pozisyon için mi görüşmek istiyorsunuz, yoksa birlikte bir proje mi geliştireceksiniz? Dilerseniz aşağıdan doğrudan iletişim talebi de bırakabilirsiniz."
+        : "Are you hiring for a position or planning a project with Ali? You can also leave a contact request below.",
+    };
+  }
+  if (b.kind !== "job" || (!offer && /yaptir|freelance|proje istiyorum/.test(text))) return;
+  const finish =
+    skip.test(text) || /^(?:ilet|iletin|gonder|ozetle|iletisime gec|contact ali|send|summarize)$/.test(text);
+  if (!finish) {
+    if (!b.role && (role.test(text) || (active && !kind && !arrangements.test(text)))) b.role = clean;
+    else if (!b.workplace && (arrangements.test(text) || (b.role && !kind))) b.workplace = clean;
+  }
+  if (!finish && !b.role)
+    return {
+      brief: b,
+      answer: tr
+        ? "İş teklifinizi Ali’ye iletmenize yardımcı olabilirim. Hangi pozisyon için görüşmek istiyorsunuz? İsterseniz doğrudan “Ali ile iletişime geç” düğmesini de kullanabilirsiniz."
+        : "I can help you reach Ali about the opening. Which role are you hiring for? You can also select “Contact Ali” now.",
+    };
+  if (!finish && !b.workplace && !arrangements.test(words(b.role || "")))
+    return {
+      brief: b,
+      answer: tr
+        ? "Pozisyon uzaktan mı, hibrit mi, yoksa ofiste mi? Dilerseniz şirketi ve konumu da ekleyebilir veya “atla” yazabilirsiniz."
+        : "Is the role remote, hybrid or on-site? You can include the company and location or type “skip”.",
+    };
+  b.done = true;
+  return {
+    brief: b,
+    answer:
+      summarize(b) +
+      "\n\n" +
+      (tr
+        ? "Ali’nin size dönüş yapabilmesi için “Ali ile iletişime geç” düğmesinden bilgilerinizi ekleyip teklifi onaylayabilirsiniz."
+        : "Select “Contact Ali” to review your offer and add your contact details so Ali can reply."),
+  };
+}
+
 // The browser holds only editable brief fields. Never put them in evidence or model prompts.
 export async function consult(question: string, previous: unknown, getProjects: () => Promise<Project[]>) {
   const q = normalize(question).replace(/[.!?]+$/, "");
   const parsed = schema.safeParse(previous);
   const active = parsed.success && !parsed.data.done;
+  const kind = opportunity(question);
+  if (/istemiyorum|istemiyoruz|not hiring|dont want|teklifim yok/.test(words(q)) && !skip.test(q)) return;
   const selling =
+    kind ||
     intent.test(q) ||
     (service.test(q) &&
       /istiyor|ihtiyac|lazim|need|want|looking|build|yapabilir|ariyor|price|fiyat|cost|ne kadar/.test(q));
@@ -112,7 +210,7 @@ export async function consult(question: string, previous: unknown, getProjects: 
     )
   )
     return;
-  const b: Brief = active
+  let b: Brief = active
     ? { ...parsed.data }
     : {
         language:
@@ -124,6 +222,8 @@ export async function consult(question: string, previous: unknown, getProjects: 
       };
   if (active && /[çğıöşü]|\b(istiyorum|atla|kafe|butce|hafta|teslim|sektor)\b/i.test(question))
     b.language = "tr";
+  if (/job offer|hiring|join our team|open role|interview|recruiting|job opportunity|we have|we are/i.test(q))
+    b.language = "en";
   const tr = b.language === "tr";
   if (/^(iptal|vazgectim|cancel|stop|birak)[.! ]*$/.test(q))
     return { brief: null, answer: tr ? "Taslağı sildim." : "I cleared the draft." };
@@ -135,6 +235,10 @@ export async function consult(question: string, previous: unknown, getProjects: 
         ? "Lütfen kişisel bilgi eklemeden 190 karakter içinde kısaca anlatın."
         : "Please use up to 190 characters and omit personal details.",
     );
+  const offer = handleOffer(clean, b, kind, active);
+  if (offer) return offer;
+  const switching = !!b.kind;
+  if (switching) b = { language: b.language };
   const found = sector.exec(q);
   const industry = found && clean.slice(found.index, found.index + found[1].length);
   const amount = clean
@@ -159,7 +263,14 @@ export async function consult(question: string, previous: unknown, getProjects: 
       .trim();
     if (need) b.need = need;
   }
-  if (active && !asking && !handoff && !amount && !date) {
+  if (
+    active &&
+    !(switching && /proje|project|freelance/.test(q)) &&
+    !asking &&
+    !handoff &&
+    !amount &&
+    !date
+  ) {
     if (!parsed.data.sector && !b.sector && !service.test(q))
       b.sector = skipped ? (tr ? "Belirtilmedi" : "Unspecified") : clean;
     else if (parsed.data.sector && !b.need && !skipped) b.need = clean;

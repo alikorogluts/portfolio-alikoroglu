@@ -161,8 +161,8 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
             <label className="block space-y-2 text-xs text-foreground/70">{p.turkish ? "E-posta" : "Email"}
               <input name="email" autoComplete="email" required type="email" maxLength={180} className={field}/>
             </label>
-            <label className="block space-y-2 text-xs text-foreground/70">{p.turkish ? "Proje özeti (düzenleyebilirsiniz)" : "Project or opportunity (optional)"}
-              <textarea name="note" defaultValue={p.summary} rows={p.summary ? 5 : 3} maxLength={1000} className={field} placeholder={p.turkish ? "Projenizi kısaca anlatın" : "What would you like to discuss?"}/>
+            <label className="block space-y-2 text-xs text-foreground/70">{p.turkish ? "Talep özeti (düzenleyebilirsiniz)" : "Project or opportunity (optional)"}
+              <textarea name="note" defaultValue={p.summary} rows={p.summary ? 5 : 3} maxLength={1000} className={field} placeholder={p.turkish ? "Teklifinizi kısaca anlatın" : "What would you like to discuss?"}/>
             </label>
             <label className="flex items-start gap-3 text-xs leading-5 text-foreground/70">
               <input type="checkbox" name="consent" required className={`mt-1 size-4 shrink-0 accent-white ${outline}`}/>
@@ -198,7 +198,7 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
                 }
               }}
               className="min-h-10 max-h-[116px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-1 py-2.5 text-[16px] leading-5 text-foreground outline-none placeholder:text-foreground/45 sm:text-[14px]"
-              placeholder="Ask about Ali’s work…" aria-label="Message"/>
+              placeholder={p.turkish ? "Mesajınızı yazın…" : "Ask about Ali’s work…"} aria-label="Message"/>
             <button type="submit" disabled={p.isLoading || !p.input.trim()}
               className={`flex size-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition hover:bg-foreground/85 active:scale-95 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/30 motion-reduce:transform-none ${outline}`}
               aria-label="Send message"><ArrowUp size={21} strokeWidth={2}/></button>

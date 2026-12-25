@@ -13,7 +13,7 @@ import { formatAssistantRuntimeContext } from "@/lib/ai/assistant-context-format
 import { generateGeminiAnswer, GeminiRequestError } from "@/lib/ai/gemini-provider";
 import { assistantEnabled, createEvidence, privateReply, RateLimitError, readLimitedBody, reserveQuota, sessionIdentity } from "@/lib/ai/assistant-control";
 import { assessQuestion, isBlockedQuestion, isPrivateInput, isSafeOutput, MAX_CONTEXT_LENGTH, MAX_QUESTION_LENGTH, safeResponse, sanitizeContext, questionLanguage } from "@/lib/ai/assistant-policy";
-import { consult, summarize } from "@/lib/ai/project-brief";
+import { consult, summarize, opportunity } from "@/lib/ai/project-brief";
 import { getPortfolioProjects, getSiteSettings } from "@/lib/portfolio-data";
 
 export const runtime = "nodejs";
@@ -68,14 +68,20 @@ export async function POST(request: NextRequest) {
     const hello=welcome(question,!en,body.known===true);
     if(hello)return NextResponse.json(hello);
     const section=sectionFor(question);
-    const firstName=!body.brief && !section && !/istiyorum|yaptır|yaptir|ortaklı|i need|i want/i.test(question) && visitorName(question,!body.project && body.asked===true);
+    const firstName=!body.brief && !section && !opportunity(question) && !/istiyorum|yaptır|yaptir|ortaklı|i need|i want/i.test(question) && visitorName(question,!body.project && body.asked===true);
     if(firstName && !isBlockedQuestion(firstName))return NextResponse.json({
       answer:en?"Lovely to meet you, "+firstName+"! Are you exploring Ali’s work or thinking about a project together?":
         "Tanıştığımıza memnun oldum, "+firstName+"! Ali’nin çalışmalarını mı merak ediyorsunuz, yoksa aklınızda birlikte çalışabileceğiniz bir proje mi var?",
       introduced:true,private:true
     },{headers:{"Cache-Control":"private, no-store"}});
     const reply = safeResponse(question);
-    if (isBlockedQuestion(question)) return NextResponse.json({answer:reply});
+    if (isBlockedQuestion(question)) {
+      if (settings.contactFormEnabled && (opportunity(question) || body.brief)) {
+        const evidence = createEvidence(session,{topic:"Hiring / collaboration",tone:"Neutral",details:[]});
+        return NextResponse.json({answer:en?"Please use Contact Ali below for your offer. Keep personal details out of the chat.":"Teklifinizi aşağıdaki iletişim formuyla Ali’ye iletebilirsiniz. Kişisel bilgilerinizi sohbet yerine formda paylaşın.",evidence});
+      }
+      return NextResponse.json({answer:reply});
+    }
     const history=Array.isArray(body.history)?body.history.slice(-4).flatMap(token=>{
       const claim=typeof token==="string"?verifyEvidence(session,token):null;
       return claim?.canonical?[claim.canonical]:[];
