@@ -1,3 +1,5 @@
+import {questionLanguage} from "./conversation";
+export {questionLanguage};
 export const MAX_QUESTION_LENGTH = 400;
 export const MAX_CONTEXT_LENGTH = 6000;
 
@@ -32,10 +34,6 @@ export function assessQuestion(question: string): Assessment {
 
 export function isBlockedQuestion(question: string) {
   return PRIVATE_DATA.test(question) || IDENTITY_CLAIM.test(question) || PRIVATE_REQUEST.test(question) || CODE_REQUEST.test(question) || CODE_OUTPUT.test(question);
-}
-
-export function questionLanguage(question: string): "tr" | "en" {
-  return /[çğıöşü]|\b(?:merhaba|selam|nasilsin|tesekkur|gunaydin|iletisim|ne|hangi|nasil|kim|ben|kod|ver|goster|paylas|proje(?:ler|leri)?|bilgi|teklif|sifre|seni|sen|yaz|lutfen|peki|nedir|anlat|devam|teknoloji(?:ler|leri)?|kullaniyor|deneyim|yetenek|calisiyor)\b/i.test(question) ? "tr" : "en";
 }
 
 export function safeResponse(question: string): string | null {

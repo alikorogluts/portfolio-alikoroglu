@@ -3,6 +3,7 @@
 import { type FormEvent, type KeyboardEvent, type RefObject, useEffect, useRef } from "react";
 import { ArrowUp, ArrowUpRight, BriefcaseBusiness, Check, Code2, FolderOpen, X } from "lucide-react";
 import type { AssistantChatMessage } from "./assistant-chat.types";
+import { destinations } from "@/lib/ai/conversation";
 import { AssistantPet } from "./AssistantPet";
 import styles from "./assistant-chat.module.css";
 
@@ -70,7 +71,7 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
       className={`${styles.panel} fixed z-[80] flex flex-col overflow-hidden border border-white/12 ${p.isMobile ? "inset-0 h-[100dvh] w-screen rounded-none border-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" : "bottom-6 right-6 h-[min(680px,calc(100dvh-3rem))] w-[min(432px,calc(100vw-3rem))] origin-bottom-right rounded-[28px]"}`}
     >
       <header className="flex h-[64px] shrink-0 items-center justify-between px-4 sm:px-5">
-        <AssistantPet state={p.isLoading ? "thinking" : "idle"}/>
+        {empty ? <span/> : <AssistantPet state={p.isLoading ? "thinking" : "idle"}/>}
         <button ref={closeRef} type="button" onClick={p.onClose} aria-label="Close chat"
           className={`flex size-11 items-center justify-center rounded-full text-foreground/60 transition hover:bg-white/8 hover:text-foreground active:scale-95 motion-reduce:transform-none ${outline}`}>
           <X size={20} strokeWidth={1.6}/>
@@ -82,9 +83,9 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
           <div className="flex min-h-full flex-col justify-center pb-4">
             <div className="mb-7 text-center">
               <div className="mb-3 flex justify-center"><AssistantPet size="large" animate/></div>
-              <h2 className="font-display text-[31px] leading-[1.1] tracking-tight text-foreground">Hey, how can I help?</h2>
+              <h2 className="font-display text-[31px] leading-[1.1] tracking-tight text-foreground">Hi, how can I help?</h2>
               <p className="mx-auto mt-3 max-w-[260px] text-[14px] leading-6 text-foreground/62">
-                Explore Ali’s work or start a conversation about your next project.
+                I’m Ali Köroğlu’s personal assistant. We can explore his work or talk about your next project.
               </p>
             </div>
             <div className="grid gap-2">
@@ -108,7 +109,13 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
           ) : (
             <article key={m.id} className={`${styles.message} flex items-start gap-2.5`}>
               <AssistantPet/>
-              <p className="min-w-0 flex-1 whitespace-pre-wrap break-words pt-1.5 pr-1 text-[14px] leading-[1.8] text-foreground/90">{m.content}</p>
+              <div className="min-w-0 flex-1 pt-1.5 pr-1">
+                <p className="whitespace-pre-wrap break-words text-[14px] leading-[1.8] text-foreground/90">{m.content}</p>
+                {m.section && <a href={"#"+m.section} onClick={p.onClose}
+                  className={`mt-2 inline-flex min-h-11 items-center gap-2 text-sm underline decoration-white/30 underline-offset-4 hover:decoration-white ${outline}`}>
+                  {destinations[m.section][m.tr ? 1 : 0]} <ArrowUpRight size={15}/>
+                </a>}
+              </div>
             </article>
           ))}
           {p.isLoading && (

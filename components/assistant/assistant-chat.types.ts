@@ -3,6 +3,8 @@ export type AssistantChatMessage = {
   role: "user" | "assistant";
   content: string;
   private?: boolean;
+  section?: import("@/lib/ai/conversation").Destination;
+  tr?: boolean;
 };
 
 export type AssistantChatResponse = {

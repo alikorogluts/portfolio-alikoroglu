@@ -50,3 +50,18 @@ assert.equal(questionLanguage("Fast Chat nedir?"),"tr");
 assert.equal(questionLanguage("Peki hangi teknolojiler?"),"tr");
 assert.equal(questionLanguage("How does it work?"),"en");
 assert.equal(questionLanguage("TruvaLens"),"en");
+
+import {sectionFor, welcome, visitorName, introduction} from "../lib/ai/conversation";
+assert.equal(sectionFor("Projelerini göster"),"projects");
+assert.equal(sectionFor("Ali nerede çalıştı?"),"experience");
+assert.equal(sectionFor("How can I contact Ali?"),"contact");
+assert.equal(sectionFor("Yeteneklerini anlatır mısın?"),"skills");
+assert.equal(sectionFor("Who is Ali?"),"profile");
+assert.equal(welcome("Merhaba!",true,false)?.asksName,true);
+assert.equal(welcome("Sen kimsin?",true,true)?.asksName,false);
+assert.equal(visitorName("Ben Deniz Kaya",false),"Deniz");
+assert.equal(visitorName("Ada",true),"Ada");
+assert.equal(visitorName("Ada",false),undefined);
+assert.equal(introduction("Merhaba, ben Çiğdem Şen!"),"cigdem sen");
+
+assert.equal(questionLanguage("Ali kimdir?"),"tr");

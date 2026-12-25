@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { destinations, questionLanguage, visitorName, sectionFor, type Destination } from "@/lib/ai/conversation";
 import { AssistantChatPanel } from "./AssistantChatPanel";
 import { AssistantPet } from "./AssistantPet";
 import type { AssistantChatMessage } from "./assistant-chat.types";
@@ -23,6 +24,8 @@ export function AssistantChatWidget() {
   const previousPrivateIndex = useRef<number | null>(null);
   const evidence = useRef<string[]>([]);
   const inFlight = useRef(false);
+  const asked = useRef<"en" | "tr" | null>(null);
+  const known = useRef(false);
   const privateEpoch = useRef(0);
   const [isOpen, setIsOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -54,6 +57,8 @@ export function AssistantChatWidget() {
 
   const close = useCallback(() => {
     privateEpoch.current += 1;
+    asked.current = null;
+    known.current = false;
     setMessages(current => current.filter(message => !message.private));
     setInput(current => isPrivate(current) ? "" : current);
     setIsOpen(false);
@@ -62,6 +67,8 @@ export function AssistantChatWidget() {
   const getSession = () => session.current || (session.current = randomId());
   const reset = () => {
     if (inFlight.current || isSaving) return;
+    asked.current = null;
+    known.current = false;
     session.current = "";
     evidence.current = [];
     previousPrivateIndex.current = null;
@@ -83,14 +90,20 @@ export function AssistantChatWidget() {
     setIsLoading(true);
     setErrorMessage(null);
     setInput("");
-    setMessages(current => [...current, createMessage("user", privateTurn ? "Private message" : value, privateTurn)]);
+    const user = createMessage("user", privateTurn ? "Private message" : value, privateTurn);
+    setMessages(current => [...current, user]);
+    const language = asked.current && !sectionFor(value) && visitorName(value,true) && !/^(?:i am|my name|ben|adım|adim) /i.test(value)
+      ? asked.current : questionLanguage(value);
     try {
       const response = await fetch("/api/assistant", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: value, history: privateTurn ? [] : evidence.current.slice(-4), sessionId: getSession(), previousPrivateIndex: previousPrivateIndex.current }),
+        body: JSON.stringify({ question: value, known: known.current, asked: !!asked.current, language, history: privateTurn ? [] : evidence.current.slice(-4), sessionId: getSession(), previousPrivateIndex: previousPrivateIndex.current }),
       });
       const data = await response.json().catch(() => null);
-      if (privateTurn && epoch !== privateEpoch.current) return;
+      if ((privateTurn || data?.private === true) && epoch !== privateEpoch.current) {
+        setMessages(current => current.filter(m => m.id !== user.id));
+        return;
+      }
       if (!response.ok || typeof data?.answer !== "string") {
         if (response.status === 429) setRemaining(true);
         setErrorMessage(response.status === 429 ? "Usage limit reached. Try again later or use the contact form."
@@ -98,13 +111,21 @@ export function AssistantChatWidget() {
         return;
       }
       setRemaining(false);
+      asked.current = data.asksName ? language : null;
+      if(data.introduced || data.private) known.current = true;
       if (data.private === true) {
-        previousPrivateIndex.current = typeof data.privateReplyIndex === "number" ? data.privateReplyIndex : null;
+        setMessages(current => current.map(m => m.id === user.id ? {...m,private:true} : m));
+        if(typeof data.privateReplyIndex === "number") previousPrivateIndex.current = data.privateReplyIndex;
       } else if (!privateTurn && typeof data.evidence === "string") {
         evidence.current = [...evidence.current, data.evidence].slice(-20);
         setPublicTurn(true);
       }
-      setMessages(current => [...current, createMessage("assistant", data.answer, privateTurn || data.private === true)]);
+      const answer = createMessage("assistant", data.answer, privateTurn || data.private === true);
+      if (typeof data.section === "string" && Object.hasOwn(destinations,data.section)) {
+        answer.section = data.section as Destination;
+        answer.tr = language === "tr";
+      }
+      setMessages(current => [...current, answer]);
     } catch { if (!privateTurn || epoch === privateEpoch.current) setErrorMessage(OFFLINE); }
     finally {
       inFlight.current = false;
