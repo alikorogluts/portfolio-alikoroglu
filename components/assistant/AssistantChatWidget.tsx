@@ -38,6 +38,10 @@ export function AssistantChatWidget() {
   const [messages, setMessages] = useState<AssistantChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const greeting = useRef<string | null>(null);
+  const brief = useRef<unknown>(null);
+  const [summary, setSummary] = useState("");
+  const [turkish, setTurkish] = useState(false);
   const [leadOpen, setLeadOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [sent, setSent] = useState(false);
@@ -80,6 +84,7 @@ export function AssistantChatWidget() {
 
   const close = useCallback(() => {
     privateEpoch.current += 1;
+    greeting.current = null;
     asked.current = null;
     known.current = false;
     setMessages(current => current.filter(message => !message.private));
@@ -90,10 +95,14 @@ export function AssistantChatWidget() {
   const getSession = () => session.current || (session.current = randomId());
   const reset = () => {
     if (inFlight.current || isSaving) return;
+    greeting.current = null;
     asked.current = null;
     known.current = false;
     setProject("");
     session.current = "";
+    brief.current = null;
+    setSummary("");
+    setTurkish(false);
     evidence.current = [];
     previousPrivateIndex.current = null;
     setMessages([]);
@@ -121,7 +130,7 @@ export function AssistantChatWidget() {
     try {
       const response = await fetch("/api/assistant", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: value, project: privateTurn ? undefined : project, known: known.current, asked: !!asked.current, language, history: privateTurn ? [] : evidence.current.slice(-4), sessionId: getSession(), previousPrivateIndex: previousPrivateIndex.current }),
+        body: JSON.stringify({ question: value, greeting: privateTurn ? undefined : greeting.current, brief: privateTurn ? undefined : brief.current, project: privateTurn ? undefined : project, known: known.current, asked: !!asked.current, language, history: privateTurn ? [] : evidence.current.slice(-4), sessionId: getSession(), previousPrivateIndex: previousPrivateIndex.current }),
       });
       const data = await response.json().catch(() => null);
       if ((privateTurn || data?.private === true) && epoch !== privateEpoch.current) {
@@ -135,12 +144,19 @@ export function AssistantChatWidget() {
         return;
       }
       setRemaining(false);
+      greeting.current = data.greeting ?? null;
       asked.current = data.asksName ? language : null;
       if(data.introduced || data.private) known.current = true;
       if (data.private === true) {
         setMessages(current => current.map(m => m.id === user.id ? {...m,private:true} : m));
         if(typeof data.privateReplyIndex === "number") previousPrivateIndex.current = data.privateReplyIndex;
       } else if (!privateTurn && typeof data.evidence === "string") {
+        if ("brief" in data) {
+          setProject("");
+          brief.current = data.brief;
+          setSummary(data.summary ?? "");
+          setTurkish(data.language === "tr");
+        }
         evidence.current = [...evidence.current, data.evidence].slice(-20);
         setPublicTurn(true);
       }
@@ -178,13 +194,15 @@ export function AssistantChatWidget() {
       });
       const data = await response.json().catch(() => null);
       if (!response.ok || data?.success !== true) {
-        setLeadError("Could not send. Check your details or try again later.");
+        setLeadError(turkish ? "Gönderilemedi. Bilgilerinizi kontrol edip tekrar deneyin." : "Could not send. Check your details or try again later.");
         return;
       }
+      brief.current = null;
+      setSummary("");
       setSent(true);
       setLeadOpen(false);
       evidence.current = [];
-    } catch { setLeadError("Connection failed. Please try again."); }
+    } catch { setLeadError(turkish ? "Bağlantı kurulamadı. Lütfen tekrar deneyin." : "Connection failed. Please try again."); }
     finally { setIsSaving(false); }
   };
   const onPanelKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -208,7 +226,7 @@ export function AssistantChatWidget() {
       onSuggestion={question => { void submitQuestion(question); }} onClose={close} onReset={reset}
       onPanelKeyDown={onPanelKeyDown} leadOpen={leadOpen} setLeadOpen={setLeadOpen}
       onLeadSubmit={submitLead} isSaving={isSaving} leadError={leadError} sent={sent}
-      publicTurn={publicTurn} limitReached={remaining}
+      summary={summary} turkish={turkish} publicTurn={publicTurn} limitReached={remaining}
     />}
     {hint && <div className="fixed bottom-24 right-5 z-[79] flex max-w-[calc(100vw-2.5rem)] items-center rounded-2xl border border-foreground/15 bg-card px-2 text-foreground shadow-xl sm:right-6">
       <button type="button" className="min-w-0 truncate px-2 py-3 text-sm" onClick={() => openProject(hint)}>

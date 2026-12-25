@@ -13,6 +13,7 @@ import { formatAssistantRuntimeContext } from "@/lib/ai/assistant-context-format
 import { generateGeminiAnswer, GeminiRequestError } from "@/lib/ai/gemini-provider";
 import { assistantEnabled, createEvidence, privateReply, RateLimitError, readLimitedBody, reserveQuota, sessionIdentity } from "@/lib/ai/assistant-control";
 import { assessQuestion, isBlockedQuestion, isPrivateInput, isSafeOutput, MAX_CONTEXT_LENGTH, MAX_QUESTION_LENGTH, safeResponse, sanitizeContext, questionLanguage } from "@/lib/ai/assistant-policy";
+import { consult, summarize } from "@/lib/ai/project-brief";
 import { getPortfolioProjects, getSiteSettings } from "@/lib/portfolio-data";
 
 export const runtime = "nodejs";
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
   if (origin && origin !== request.nextUrl.origin) return jsonError("Invalid origin",403);
   const rawBody = await readLimitedBody(request,10000);
   if (!rawBody || rawBody.length > 10000) return jsonError("Geçersiz istek.",400);
-  let body: {project?:unknown; question?: unknown; sessionId?: unknown; known?:unknown; asked?:unknown; history?:unknown; language?:unknown; previousPrivateIndex?: unknown};
+  let body: {project?:unknown; question?: unknown; sessionId?: unknown; known?:unknown; asked?:unknown; history?:unknown; brief?:unknown; greeting?:unknown; language?:unknown; previousPrivateIndex?: unknown};
   try { body = JSON.parse(rawBody); } catch { return jsonError("Geçersiz istek.",400); }
   if (!body || typeof body !== "object") return jsonError("Geçersiz istek.",400);
   const question = typeof body.question === "string" ? body.question.trim() : "";
@@ -52,7 +53,8 @@ export async function POST(request: NextRequest) {
       const response = privateReply(question,body.previousPrivateIndex,readReplies(config.replies));
       return response ? NextResponse.json(aliNote(response.answer,response.privateReplyIndex),{headers:{"Cache-Control":"private, no-store"}}) : jsonError("Bu isteğe cevap veremiyorum.",400);
     }
-    const surprise=personalGreeting(question,body.previousPrivateIndex);
+    const session = sessionIdentity(request.headers,sessionId);
+    const surprise=personalGreeting(question,body.previousPrivateIndex,session,body.greeting);
     if(surprise){
       await reserveQuota(request.headers,"private");
       return NextResponse.json(surprise,{headers:{"Cache-Control":"private, no-store"}});
@@ -66,7 +68,7 @@ export async function POST(request: NextRequest) {
     const hello=welcome(question,!en,body.known===true);
     if(hello)return NextResponse.json(hello);
     const section=sectionFor(question);
-    const firstName=!section && visitorName(question,!body.project && body.asked===true);
+    const firstName=!body.brief && !section && !/istiyorum|yaptır|yaptir|ortaklı|i need|i want/i.test(question) && visitorName(question,!body.project && body.asked===true);
     if(firstName && !isBlockedQuestion(firstName))return NextResponse.json({
       answer:en?"Lovely to meet you, "+firstName+"! Are you exploring Ali’s work or thinking about a project together?":
         "Tanıştığımıza memnun oldum, "+firstName+"! Ali’nin çalışmalarını mı merak ediyorsunuz, yoksa aklınızda birlikte çalışabileceğiniz bir proje mi var?",
@@ -74,11 +76,18 @@ export async function POST(request: NextRequest) {
     },{headers:{"Cache-Control":"private, no-store"}});
     const reply = safeResponse(question);
     if (isBlockedQuestion(question)) return NextResponse.json({answer:reply});
-    const session = sessionIdentity(request.headers,sessionId);
     const history=Array.isArray(body.history)?body.history.slice(-4).flatMap(token=>{
       const claim=typeof token==="string"?verifyEvidence(session,token):null;
       return claim?.canonical?[claim.canonical]:[];
     }):[];
+    const proposal = !approvedQuestion(question) && settings.contactFormEnabled
+      ? await consult(question, body.brief, getPortfolioProjects) : undefined;
+    if (proposal) {
+      const summary = proposal.brief ? summarize(proposal.brief) : "";
+      if (restricted(config.rules, proposal.answer, summary)) return NextResponse.json({answer:refuse});
+      const evidence = createEvidence(session, {...assessQuestion(question),topic:"Hiring / collaboration"});
+      return NextResponse.json({...proposal, summary, evidence, language:proposal.brief?.language ?? language});
+    }
     const projectReply = projectGuide(question, body.project, await getPortfolioProjects(), !en);
     if (projectReply) {
       const {answer, project} = projectReply;

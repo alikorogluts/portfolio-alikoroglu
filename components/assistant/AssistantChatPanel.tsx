@@ -28,6 +28,8 @@ type Props = {
   onClose: () => void;
   onReset: () => void;
   onPanelKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+  summary: string;
+  turkish: boolean;
   leadOpen: boolean;
   setLeadOpen: (value: boolean) => void;
   onLeadSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -141,7 +143,7 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
         {p.errorMessage && <p role="alert" className="mt-3 rounded-xl border border-white/12 bg-white/[0.04] p-3 text-sm leading-6 text-foreground/75">{p.errorMessage}</p>}
         {!p.leadOpen && !p.sent && (p.publicTurn || p.limitReached) && !p.isLoading && (
           <button type="button" className={`mt-4 inline-flex min-h-11 items-center gap-2 ${secondaryButton}`} onClick={() => p.setLeadOpen(true)}>
-            Contact Ali <ArrowUpRight size={15} strokeWidth={1.75}/>
+            {p.turkish ? "Ali ile iletişime geç" : "Contact Ali"} <ArrowUpRight size={15} strokeWidth={1.75}/>
           </button>
         )}
 
@@ -149,33 +151,33 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
           <form onSubmit={p.onLeadSubmit} className="mt-5 space-y-4 rounded-[20px] border border-white/12 bg-white/[0.035] p-4">
             <input name="website" hidden autoComplete="off" tabIndex={-1}/>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-medium">Contact Ali</h2>
+              <h2 className="text-base font-medium">{p.turkish ? "Ali ile iletişime geç" : "Contact Ali"}</h2>
               <button type="button" onClick={() => p.setLeadOpen(false)} aria-label="Close contact form"
                 className={`flex size-11 items-center justify-center rounded-full text-foreground/60 hover:bg-white/10 ${outline}`}><X size={17}/></button>
             </div>
-            <label className="block space-y-2 text-xs text-foreground/70">Full name
+            <label className="block space-y-2 text-xs text-foreground/70">{p.turkish ? "Ad soyad" : "Full name"}
               <input name="name" autoComplete="name" required minLength={2} maxLength={100} className={field}/>
             </label>
-            <label className="block space-y-2 text-xs text-foreground/70">Email
+            <label className="block space-y-2 text-xs text-foreground/70">{p.turkish ? "E-posta" : "Email"}
               <input name="email" autoComplete="email" required type="email" maxLength={180} className={field}/>
             </label>
-            <label className="block space-y-2 text-xs text-foreground/70">Project or opportunity (optional)
-              <textarea name="note" rows={3} maxLength={1000} className={field} placeholder="What would you like to discuss?"/>
+            <label className="block space-y-2 text-xs text-foreground/70">{p.turkish ? "Proje özeti (düzenleyebilirsiniz)" : "Project or opportunity (optional)"}
+              <textarea name="note" defaultValue={p.summary} rows={p.summary ? 5 : 3} maxLength={1000} className={field} placeholder={p.turkish ? "Projenizi kısaca anlatın" : "What would you like to discuss?"}/>
             </label>
             <label className="flex items-start gap-3 text-xs leading-5 text-foreground/70">
               <input type="checkbox" name="consent" required className={`mt-1 size-4 shrink-0 accent-white ${outline}`}/>
-              <span>I agree to share my name, email, note and conversation topic and tone labels with Ali. The full chat is never stored.</span>
+              <span>{p.turkish ? "Adımı, e-postamı, notumu, sohbet konusu ve üslup etiketlerini Ali ile paylaşmayı onaylıyorum. Sohbetin tamamı kaydedilmez." : "I agree to share my name, email, note and conversation topic and tone labels with Ali. The full chat is never stored."}</span>
             </label>
             {p.leadError && <p role="alert" className="text-xs leading-5 text-foreground/75">{p.leadError}</p>}
             <button type="submit" disabled={p.isSaving || p.isLoading} className={`w-full ${primaryButton}`}>
-              {p.isSaving ? "Sending…" : "Send contact request"}
+              {p.turkish ? (p.isSaving ? "Gönderiliyor…" : "Talebi gönder") : (p.isSaving ? "Sending…" : "Send contact request")}
             </button>
           </form>
         )}
         {p.sent && (
           <div role="status" className="mt-5 rounded-[20px] border border-white/12 bg-white/[0.035] p-4 text-sm leading-6 text-foreground/90">
-            <p className="flex items-center gap-2"><Check size={18}/> Your request has been sent. Thank you!</p>
-            <button type="button" onClick={p.onReset} className={`mt-3 min-h-11 ${secondaryButton}`}>Start a new chat</button>
+            <p className="flex items-center gap-2"><Check size={18}/> {p.turkish ? "Talebiniz kaydedildi. Teşekkürler!" : "Your request has been sent. Thank you!"}</p>
+            <button type="button" onClick={p.onReset} className={`mt-3 min-h-11 ${secondaryButton}`}>{p.turkish ? "Yeni sohbet" : "Start a new chat"}</button>
           </div>
         )}
         {!empty && <div ref={bottom} aria-hidden="true" className="h-4"/>}
