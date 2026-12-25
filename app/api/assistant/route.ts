@@ -115,6 +115,12 @@ export async function POST(request: NextRequest) {
     if (!approved) return NextResponse.json({answer:reply || (en?"Try asking Who is Ali? or What projects has Ali built?":"Şu an belirli portfolyo sorularını yanıtlayabiliyorum. Örneğin “Ali kimdir?” veya “Ali hangi projeler üzerinde çalıştı?” diye sorabilirsin."),evidence});
     const provider = process.env.ASSISTANT_PROVIDER?.trim() || "gemini";
     if (provider !== "gemini" && !(provider === "local" && process.env.NODE_ENV === "development")) return jsonError("Asistan yapılandırılmamış.",503);
+    if (provider === "gemini" && !process.env.GEMINI_API_KEY?.trim()) {
+      const target = destination || "projects";
+      const answer = await guide(target,!en);
+      if (!isSafeOutput(answer) || restricted(config.rules,answer)) return NextResponse.json({answer:refuse});
+      return NextResponse.json({answer,section:target,language,evidence});
+    }
     const context = sanitizeContext(await getAssistantContext(approved));
     context.language=language;
     const runtimeContext = formatAssistantRuntimeContext(context).slice(0,MAX_CONTEXT_LENGTH);
@@ -124,7 +130,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({answer:cached,section:destination,language:context.language,evidence});
     // Spend one quota unit before the network call; never retry automatically.
     if (provider === "gemini") {
-      if (!process.env.GEMINI_API_KEY?.trim()) return jsonError("Asistan henüz yapılandırılmamış.",503);
       await reserveQuota(request.headers,"gemini",config).catch(async error=>{
         if(error instanceof RateLimitError) await notifyOwner("quota");
         throw error;

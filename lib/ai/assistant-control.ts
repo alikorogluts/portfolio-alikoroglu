@@ -3,7 +3,13 @@ import { createHash, createHmac, timingSafeEqual, randomInt } from "node:crypto"
 import { prisma } from "@/lib/prisma";
 import { PUBLIC_DETAIL_LABELS, type Assessment } from "./assistant-policy";
 
-export const assistantEnabled = () => process.env.ASSISTANT_ENABLED === "true" || (process.env.NODE_ENV === "development" && process.env.ASSISTANT_ENABLED !== "false");
+export function assistantEnabled() {
+  const flag = process.env.ASSISTANT_ENABLED?.trim();
+  if (flag !== undefined) return flag === "true";
+  if (process.env.NODE_ENV === "development") return true;
+  const signingKey = process.env.ASSISTANT_SIGNING_SECRET || process.env.AUTH_SECRET;
+  return process.env.VERCEL_ENV === "production" && !!process.env.DATABASE_URL && (signingKey?.length ?? 0) >= 24;
+}
 
 export function spam(text:string){
   return (text.match(/https?:\/\/|www\./gi)?.length??0)>2 || /(.)\1{15,}/u.test(text);
