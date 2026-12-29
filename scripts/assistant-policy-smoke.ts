@@ -115,3 +115,5 @@ assert.equal(msg.reply_to,"visitor@example.org");
 assert.match(msg.text,/> Teklif\n> Detay/);
 assert.match(msg.subject,/teklifi/);
 assert.equal(ownerMessage("quota","Limit","https://example.org","").reply_to,undefined);
+assert.match(publicQuestion("Ali hangi işlere açık?",cards,"")?.question||"",/fırsatlarına/);
+assert.match(publicQuestion("İngilizce biliyor mu?",cards,"")?.question||"",/İngilizce/);

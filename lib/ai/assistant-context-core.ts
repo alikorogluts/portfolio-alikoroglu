@@ -44,6 +44,7 @@ export type AssistantContextInput = {
     items: string[];
   }>;
   site: {
+    stack?: string[];
     contactFormEnabled: boolean;
     showDownloadCvButton: boolean;
   };

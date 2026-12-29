@@ -43,6 +43,7 @@ export async function getAssistantContext(question: string): Promise<AssistantCo
     })),
     skillGroups,
     site: {
+      stack:["Next.js","React","TypeScript","Tailwind CSS","Prisma","PostgreSQL"],
       contactFormEnabled: settings.contactFormEnabled,
       showDownloadCvButton: settings.showDownloadCvButton,
     },

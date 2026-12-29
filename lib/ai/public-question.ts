@@ -29,25 +29,30 @@ export function publicQuestion(input:string, projects:PublicProject[], selected:
   ] as const;
   const focus=[...stack,...topics.filter(([pattern])=>pattern.test(q)).map(([,t])=>t)].slice(0,4).join(", ");
   const employer=/ziraat/.test(q)?"Ziraat":/halk ?bank/.test(q)?"Halkbank":/artvin/.test(q)?"Artvin Çoruh Üniversitesi":"";
+  const availability=/is ariyor|is firsat|isler\w* acik|hangi (?:is|pozisyon|rol)|musait|available|availability|remote|uzaktan|acik mi|looking for work|open to|job opportunities/.test(q);
+  const spoken=/ingilizce|yabanci dil|speak english|english level|spoken language/.test(q);
   const prior=follow && last && !named.length && !employer && !focus && (!area || area==="skills") && !/egitim|mezun|universite/.test(q)
     ? last.split(" — ")[0] : "";
   const detail=/neden|why|sebep|avantaj/.test(q)?"Seçim gerekçesi belgelenmiş mi? Gerekçe uydurma."
     :/mimari|architecture|nasil calis|how does|altyapi|isleyis/.test(q)?"Bileşenlerin birlikte nasıl çalıştığını açıkla."
     :/basari|derece|sonuc|result|award|odul|accuracy/.test(q)?"Belgelenen sonuç veya derece nedir?"
     :/rol|katki|contribut|gorev|sorumlu|ne yapti/.test(q)?"Ali hangi işleri üstlendi?"
+    :/biliyor|bilgisi|tecrube|familiar|proficient|does ali know/.test(q)?"Bu beceriye dair hangi kanıt var? Yetkinlik seviyesi uydurma."
     :/teknoloji|technolog|stack|hangi dil|kullan|tools|framework/.test(q)?"Hangi teknolojiler hangi amaçla kullanıldı?"
     :/ne zaman|kac yil|tarih|when|how long|sure/.test(q)?"Yayımlanan tarih ve süre bilgilerini belirt."
     :/detay|ayrinti|daha|more|devam/.test(q)?"Somut bir örnekle detaylandır.":"Amacı ve somut örnekleri açıkla.";
   const subject=titles.length>1?titles.join(" ve ")+" projelerini karşılaştır"
     :titles.length?titles[0]+" projesini anlat"
     :employer||area==="experience"||/tecrube|nerelerde calis|work experience/.test(q)? "Ali'nin "+employer+" iş ve staj deneyimini anlat"
-    :/is ariyor|is firsat|musait|available|availability|remote|uzaktan|acik mi|looking for work/.test(q)?"Ali hangi iş fırsatlarına açık? Yalnızca profilindeki beyanı aktar"
+    :spoken?"Ali'nin yabancı dil ve İngilizce seviyesi belirtilmiş mi? Bilgi yoksa iletişim seçeneğine yönlendir"
+    :/portfolyo|portfolio|bu site/.test(q)&&/teknoloji|stack|hangi dil|built with|technolog/.test(q)?"Bu portfolyo sitesinin teknolojileri neler? Diğer projelerin araçlarını bu siteye atfetme"
+    :availability?"Ali hangi iş fırsatlarına açık? Yalnızca profilindeki beyanı aktar"
     :/mezun|egitim|universite|okudu|graduat|education|degree|school/.test(q)?"Ali'nin eğitim geçmişini anlat"
     :/neden.*(?:ise al|tercih|sec)|hire ali|uygun|strongest|guclu yon|one cik|en iyi|best project/.test(q)?"Ali'nin güçlü yanlarını ilgili proje ve deneyimleriyle değerlendir"
     :prior || (area==="projects"||focus||/calismalari|neler yap|urunler|proje|projct/.test(q)?"Ali'nin ilgili projelerini ve teknik deneyimini açıkla"
     :area==="skills"||/beceri|uzman|biliyor|bildigi|programlama|yazilim dili|hangi dil/.test(q)?"Ali'nin teknik yeteneklerini ve kullandığı araçları anlat"
     :area==="profile"||/\bali(?:nin|yi)?\b.*(?:yapar|tanit|anlat|developer|yazilim|hakkinda|bilgi|kariyer|calis|kim|does|about|background)/.test(q)?"Ali'nin profesyonel profilini anlat":"");
   if(!subject)return;
-  if(!titles.length&&!focus&&!employer&&!prior&&!area&&!/ali|tecrube|mezun|egitim|universite|okudu|graduat|education|degree|school|programlama|hangi dil|beceri|uzman|yazilim|is ariyor|work experience|projct/.test(q))return;
+  if(!spoken&&!availability&&!titles.length&&!focus&&!employer&&!prior&&!area&&!/ali|tecrube|mezun|egitim|universite|okudu|graduat|education|degree|school|programlama|hangi dil|beceri|uzman|yazilim|is ariyor|work experience|projct/.test(q))return;
   return {question:[subject,focus,detail].filter(Boolean).join(" — "),project:titles.length===1?titles[0]:undefined};
 }

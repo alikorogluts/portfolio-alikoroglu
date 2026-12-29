@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
     const projectReply=projectGuide(question,body.project,projects,!en);
     const intent=publicQuestion(question,projects,body.project,history.at(-1));
     const project=intent?.project;
-    const approved=project ? intent.question : approvedQuestion(question) || intent?.question;
+    const approved=intent && (project || /portfolyo|portfolio/i.test(question)) ? intent.question : approvedQuestion(question) || intent?.question;
     const navigation=/^(?:projeler|projeleri|projects|skills|experience|profil|profile|iletisim|contact|projeleri gor|yetenekler|deneyim)$/.test(plain(question));
     if(projectReply && (!approved || /\b(github|demo|repo|link|denemek)\b/.test(plain(question)))){
       if (!isSafeOutput(projectReply.answer) || restricted(config.rules,projectReply.answer)) return alternatives();
