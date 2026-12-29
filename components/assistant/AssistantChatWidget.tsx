@@ -42,7 +42,20 @@ export function AssistantChatWidget() {
   const greeting = useRef<string | null>(null);
   const brief = useRef<unknown>(null);
   const [summary, setSummary] = useState("");
-  const [turkish, setTurkish] = useState(false);
+  const [turkish, setTurkish] = useState(true);
+  const [usage,setUsage]=useState<{used:number;limit:number}|null>(null);
+  const [welcome,setWelcome]=useState(false);
+  useEffect(()=>{
+    const tr=navigator.language.toLowerCase().startsWith("tr");
+    setTurkish(tr);
+    conversationLanguage.current=tr?"tr":"en";
+    try { if(sessionStorage.getItem("assistant-greeted"))return; } catch {}
+    const timer=window.setTimeout(()=>{
+      setWelcome(true);
+      try { sessionStorage.setItem("assistant-greeted","1"); } catch {}
+    },900);
+    return ()=>window.clearTimeout(timer);
+  },[]);
   const [leadOpen, setLeadOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [sent, setSent] = useState(false);
@@ -104,7 +117,7 @@ export function AssistantChatWidget() {
     brief.current = null;
     setSummary("");
     conversationLanguage.current = undefined;
-    setTurkish(false);
+    setTurkish(navigator.language.toLowerCase().startsWith("tr"));
     evidence.current = [];
     previousPrivateIndex.current = null;
     setMessages([]);
@@ -150,6 +163,7 @@ export function AssistantChatWidget() {
         return;
       }
       setRemaining(false);
+      if(Number.isInteger(data.usage?.used) && Number.isInteger(data.usage?.limit))setUsage(data.usage);
       if (data.note || data.greeting) {
         conversationLanguage.current = "tr";
         setTurkish(true);
@@ -171,6 +185,14 @@ export function AssistantChatWidget() {
         setPublicTurn(true);
       }
       const answer = createMessage("assistant", data.answer, privateTurn || data.private === true);
+      answer.tr = tr;
+      if (!answer.private) {
+        answer.source=data.source;
+        answer.alternatives=data.alternatives;
+        answer.tokens=data.tokens;
+        answer.modelUsage=data.modelUsage;
+        answer.modelLimit=data.modelLimit;
+      }
       if (data.private && typeof data.note === "string") answer.note = data.note;
       if (typeof data.project === "string") {
         answer.project = data.project;
@@ -236,11 +258,18 @@ export function AssistantChatWidget() {
       onSuggestion={question => { void submitQuestion(question); }} onClose={close} onReset={reset}
       onPanelKeyDown={onPanelKeyDown} leadOpen={leadOpen} setLeadOpen={setLeadOpen}
       onLeadSubmit={submitLead} isSaving={isSaving} leadError={leadError} sent={sent}
-      summary={summary} turkish={turkish} publicTurn={publicTurn} limitReached={remaining}
+      usage={usage} summary={summary} turkish={turkish} publicTurn={publicTurn} limitReached={remaining}
     />}
+    {welcome && !hint && !dismissed && !isOpen && <div className="fixed bottom-24 right-5 z-[79] flex w-[min(310px,calc(100vw-2.5rem))] items-start rounded-2xl border border-foreground/15 bg-card p-2 text-foreground shadow-xl sm:right-6">
+      <button type="button" className="flex-1 p-2 text-left text-sm leading-5" onClick={()=>openProject("")}>
+        <strong className="mb-1 block font-medium">{turkish?"Merhaba, ben Ali’nin asistanıyım.":"Hi, I’m Ali’s assistant."}</strong>
+        <span className="text-foreground/70">{turkish?"Projeleri incelemek veya bir iş teklifini konuşmak ister misiniz?":"Would you like to explore projects or discuss an opportunity?"}</span>
+      </button>
+      <button type="button" aria-label={turkish?"Karşılamayı kapat":"Dismiss greeting"} className="p-2" onClick={()=>setWelcome(false)}><X size={16}/></button>
+    </div>}
     {hint && <div className="fixed bottom-24 right-5 z-[79] flex max-w-[calc(100vw-2.5rem)] items-center rounded-2xl border border-foreground/15 bg-card px-2 text-foreground shadow-xl sm:right-6">
       <button type="button" className="min-w-0 truncate px-2 py-3 text-sm" onClick={() => openProject(hint)}>
-        Curious about <strong className="font-medium">{hint}</strong>?
+        {turkish ? hint+" hakkında konuşalım mı?" : "Curious about "+hint+"?"}
       </button>
       <button type="button" aria-label="Dismiss project suggestion" className="shrink-0 rounded-full p-3 hover:bg-foreground/10" onClick={() => setDismissed(true)}><X size={15}/></button>
     </div>}
@@ -248,7 +277,7 @@ export function AssistantChatWidget() {
       className="group fixed bottom-5 right-5 z-[79] flex h-[56px] items-center gap-2 rounded-full border border-white/15 bg-card pl-2 pr-4 text-foreground shadow-[0_8px_30px_-6px_rgba(0,0,0,.65)] transition hover:-translate-y-0.5 hover:border-white/35 active:scale-[.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/80 motion-reduce:transform-none sm:bottom-6 sm:right-6"
       onClick={() => openProject(hint || project)} aria-label="Open chat" aria-haspopup="dialog" aria-expanded={isOpen}>
       <AssistantPet/>
-      <span className="text-[14px] font-medium tracking-tight">Chat</span>
+      <span className="text-[14px] font-medium tracking-tight">{turkish?"Sohbet":"Chat"}</span>
     </button>}
   </>;
 }

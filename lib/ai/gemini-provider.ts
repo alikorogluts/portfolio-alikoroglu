@@ -5,6 +5,7 @@ const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const TIMEOUT_MS = 45_000;
 
 type GeminiResponse = {
+  usageMetadata?: {totalTokenCount?:number};
   candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
 };
 
@@ -66,7 +67,7 @@ export async function generateGeminiAnswer(question: string, language: string, r
     if (!answer) {
       throw new GeminiRequestError("Gemini bu soruya cevap üretemedi.", 503);
     }
-    return { answer, latencyMs: Date.now() - startedAt };
+    return { answer, tokens:payload.usageMetadata?.totalTokenCount, latencyMs: Date.now() - startedAt };
   } catch (error) {
     if (error instanceof GeminiRequestError) throw error;
     throw new GeminiRequestError("Gemini bağlantısı kurulamadı. Lütfen tekrar dene.", 503);

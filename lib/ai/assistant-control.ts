@@ -58,7 +58,8 @@ export async function reserveQuota(headers: Headers, kind: "request" | "gemini" 
     : kind === "lead" ? [["lead:global:" + day, 30], ["lead:day:" + day + ":" + visitor, 3]]
     : [["request:global-minute:" + minute, 20], ["request:global-day:" + day, 300], ["request:minute:" + minute + ":" + visitor, 8], ["request:day:" + day + ":" + visitor, 40]];
   // Atomic conditional increments; if any bucket is exhausted, roll back all increments.
-  await prisma.$transaction(async tx => {
+  return prisma.$transaction(async tx => {
+    let visitorUsage = 0;
     for (const [key, limit] of buckets.sort((a,b) => a[0].localeCompare(b[0]))) {
       const rows = await tx.$queryRaw<Array<{count:number}>>`
         INSERT INTO "AssistantRateBucket" ("key","count","updatedAt") VALUES (${key},1,NOW())
@@ -66,7 +67,9 @@ export async function reserveQuota(headers: Headers, kind: "request" | "gemini" 
         WHERE "AssistantRateBucket"."count" < ${limit}
         RETURNING "count"`;
       if (rows.length !== 1) throw new RateLimitError();
+      if (key.startsWith("request:day:") || key.startsWith("gemini:visitor:")) visitorUsage = rows[0].count;
     }
+    return visitorUsage;
   });
 }
 type Evidence = Assessment & { canonical?:string; session: string; exp: number };

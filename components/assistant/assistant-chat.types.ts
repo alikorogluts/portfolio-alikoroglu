@@ -7,6 +7,11 @@ export type AssistantChatMessage = {
   project?: string;
   note?: string;
   tr?: boolean;
+  source?: string;
+  alternatives?: boolean;
+  tokens?: number;
+  modelUsage?: number;
+  modelLimit?: number;
 };
 
 export type AssistantChatResponse = {

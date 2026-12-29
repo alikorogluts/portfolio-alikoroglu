@@ -7,7 +7,19 @@ const catalog = [
 ].flat();
 const normalize=(s:string)=>s.normalize("NFKC").trim().toLocaleLowerCase("tr").replace(/[?.!]+$/,"").replace(/\s+/g," ");
 export function approvedQuestion(input:string) {
-  return catalog.find(q=>normalize(q)===normalize(input));
+  const text=normalize(input).replace(/[’]/g,"'");
+  const exact=catalog.find(q=>normalize(q)===text);
+  if(exact)return exact;
+  // Only send reviewed questions, never user free text.
+  const aliases: [RegExp,string][] = [
+    [/^(?:ali|ali köroğlu) (?:kim|kimdir|ne yapar|ne iş yapar|nasıl biri)$|^ali(?:'yi|yi) (?:bana )?(?:tanıt|anlat)(?:ır mısın)?$|^ali hakkında (?:bilgi ver|biraz bilgi verir misin)$/, "Ali kimdir?"],
+    [/^(?:ali'nin |alinin )?(?:iş |staj )?deneyimleri(?: neler| nelerdir)?$|^ali nerelerde çalıştı$/, "Ali'nin deneyimi nedir?"],
+    [/^(?:ali'nin |alinin )?(?:teknik )?(?:yetenekleri|becerileri|teknolojileri)(?: neler| nelerdir)?$/, "Teknik yetenekleri neler?"],
+    [/^(?:ali'nin |alinin )?projeleri(?: nelerdir| neler|ni anlat|ni özetle| hakkında bilgi ver)$/, "Ali hangi projeler üzerinde çalıştı?"],
+    [/^(?:tell me about ali|what does ali do|who is ali koroglu)$/, "Who is Ali?"],
+    [/^(?:show me ali's projects|tell me about ali's projects|what are ali's projects)$/, "What projects has Ali built?"],
+  ];
+  return aliases.find(([pattern])=>pattern.test(text))?.[1];
 }
 export const blockedMedia = /(?:kod|code|script|snippet|resim|görsel|gorsel|çiz|fotoğraf|fotograf|video|animasyon|müzik|ses üret|image|picture|photo|draw|render|audio|generate|create|prompt|logo|illustrat|svg|base64|json|html|üret|oluştur)/iu;
 

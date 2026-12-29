@@ -1,4 +1,5 @@
 import "server-only";
+import { countMetric } from "./ai/usage";
 const events = {
   weekly:["Haftalık portfolyo raporu","assistant"],
   contact:["Yeni iletişim mesajı","messages"],
@@ -13,26 +14,54 @@ const events = {
 type EventName=keyof typeof events;
 const last=new Map<EventName,number>();
 
-// No visitor text, credentials or exception details leave the application.
+export function mailStatus() {
+  if (process.env.OWNER_EMAIL_ENABLED?.trim()!=="true") return "disabled";
+  const from=process.env.OWNER_EMAIL_FROM?.trim();
+  const to=process.env.OWNER_EMAIL_TO?.trim();
+  if (!from || !to || /[\r\n]/.test(from+to)) return "missing-address";
+  if (!process.env.RESEND_API_KEY?.trim().startsWith("re_")) return "invalid-resend-key";
+  return "resend";
+}
+
+// Keep visitor data and provider error bodies out of logs and notifications.
 export async function notifyOwner(event:EventName,recordId?:string,summary=""){
-  if(process.env.OWNER_EMAIL_ENABLED!=="true") return;
-  const {RESEND_API_KEY:key,OWNER_EMAIL_FROM:from,OWNER_EMAIL_TO:to}=process.env;
-  if(!key||!from||!to){console.warn("[mail] Missing configuration");return;}
+  const status=mailStatus();
+  if(status==="disabled") return;
   const hour=Math.floor(Date.now()/3600000);
-  if(!recordId&&last.get(event)===hour)return;
+  if(!recordId && last.get(event)===hour)return;
   const [subject,path]=events[event];
+  if(status!=="resend"){
+    console.warn("[mail]",status);
+    await countMetric("mail-config");
+    return;
+  }
+  const key=process.env.RESEND_API_KEY!.trim();
+  const from=process.env.OWNER_EMAIL_FROM!.trim();
+  const to=process.env.OWNER_EMAIL_TO!.trim();
   try{
     const site=new URL(process.env.NEXT_PUBLIC_SITE_URL||"https://alikoroglu.vercel.app");
     if(site.protocol!=="https:")throw new Error();
-    const response=await fetch("https://api.resend.com/emails",{
-      method:"POST",redirect:"error",signal:AbortSignal.timeout(5000),
-      headers:{Authorization:"Bearer "+key,"Content-Type":"application/json",
-        "Idempotency-Key":"portfolio-"+event+"-"+(recordId||hour)},
-      body:JSON.stringify({from,to:[to],subject:"Portfolyo · "+subject,
-        text:(summary||subject)+".\n\nYönetim panelinde incele\n"+site.origin+"/admin/"+path}),
-    });
-    if(!response.ok)throw new Error();
-    if(!recordId)last.set(event,hour);
-    return true;
-  }catch{console.warn("[mail] Delivery failed",event);}
+    const body=JSON.stringify({from,to:[to],subject:"Portfolyo · "+subject,
+      text:(summary||subject)+".\n\nYönetim panelinde incele\n"+site.origin+"/admin/"+path});
+    for(let attempt=0;attempt<2;attempt++){
+      const response=await fetch("https://api.resend.com/emails",{
+        method:"POST",redirect:"error",signal:AbortSignal.timeout(6000),
+        headers:{Authorization:"Bearer "+key,"Content-Type":"application/json",
+          "Idempotency-Key":"portfolio-"+event+"-"+(recordId||hour)},body
+      }).catch(()=>null);
+      if(response?.ok){
+        if(!recordId)last.set(event,hour);
+        await countMetric("mail-ok");
+        return true;
+      }
+      const code=response?.status ?? 0;
+      if(!attempt && (!code || code>=500))continue;
+      const reason=await response?.json().then(x=>x?.name).catch(()=>null);
+      const metric=code===429?"mail-limit":code===401||reason==="invalid_api_key"||reason==="restricted_api_key"?"mail-auth":
+        [400,403,422].includes(code)?"mail-from":"mail-error";
+      console.warn("[mail]",event,metric,code);
+      await countMetric(metric);
+      return;
+    }
+  }catch{console.warn("[mail] Delivery failed",event);await countMetric("mail-error");}
 }

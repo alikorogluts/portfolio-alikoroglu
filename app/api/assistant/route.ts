@@ -1,3 +1,4 @@
+import { countMetric } from "@/lib/ai/usage";
 import { projectGuide } from "@/lib/ai/project-guide";
 import { aliNote, personalGreeting } from "@/lib/ai/personal-greeting";
 import { guide } from "@/lib/ai/site-guide";
@@ -12,7 +13,7 @@ import { getAssistantContext } from "@/lib/ai/assistant-context";
 import { formatAssistantRuntimeContext } from "@/lib/ai/assistant-context-format";
 import { generateGeminiAnswer, GeminiRequestError } from "@/lib/ai/gemini-provider";
 import { assistantEnabled, createEvidence, privateReply, RateLimitError, readLimitedBody, reserveQuota, sessionIdentity } from "@/lib/ai/assistant-control";
-import { assessQuestion, isBlockedQuestion, isPrivateInput, isSafeOutput, MAX_CONTEXT_LENGTH, MAX_QUESTION_LENGTH, safeResponse, sanitizeContext, questionLanguage } from "@/lib/ai/assistant-policy";
+import { assessQuestion, isBlockedQuestion, isPrivateInput, isSafeOutput, MAX_CONTEXT_LENGTH, MAX_QUESTION_LENGTH, sanitizeContext, questionLanguage } from "@/lib/ai/assistant-policy";
 import { consult, summarize, opportunity } from "@/lib/ai/project-brief";
 import { getPortfolioProjects, getSiteSettings } from "@/lib/portfolio-data";
 
@@ -45,43 +46,50 @@ export async function POST(request: NextRequest) {
   try {
     const settings = await getSiteSettings();
     if (settings.maintenanceMode) return jsonError("Asistan şu anda bakımda.",503);
-    await reserveQuota(request.headers,"request");
+    const used=await reserveQuota(request.headers,"request");
+    function respond(data: Record<string,unknown>, init?:ResponseInit){
+      return NextResponse.json({source:"site",usage:{used,limit:40},...data},init);
+    }
     const config=await options();
     // Private messages bypass model, retrieval, lead evidence and all conversation storage.
     if (isPrivateInput(question)) {
       await reserveQuota(request.headers,"private");
       const response = privateReply(question,body.previousPrivateIndex,readReplies(config.replies));
-      return response ? NextResponse.json(aliNote(response.answer,response.privateReplyIndex),{headers:{"Cache-Control":"private, no-store"}}) : jsonError("Bu isteğe cevap veremiyorum.",400);
+      return response ? respond(aliNote(response.answer,response.privateReplyIndex),{headers:{"Cache-Control":"private, no-store"}}) : jsonError("Bu isteğe cevap veremiyorum.",400);
     }
     const session = sessionIdentity(request.headers,sessionId);
     const surprise=personalGreeting(question,body.previousPrivateIndex,session,body.greeting);
     if(surprise){
       await reserveQuota(request.headers,"private");
-      return NextResponse.json(surprise,{headers:{"Cache-Control":"private, no-store"}});
+      return respond(surprise,{headers:{"Cache-Control":"private, no-store"}});
     }
     const previousLanguage = body.language ?? (body.brief && typeof body.brief === "object" && "language" in body.brief ? body.brief.language : undefined);
     const language=questionLanguage(question,previousLanguage==="en" || previousLanguage==="tr" ? previousLanguage : undefined);
     const en=language==="en";
+    const redirectText=en
+      ? "I can help you explore Ali’s work or discuss a proposal. Would you like to see projects, review his skills or contact him?"
+      : "Bu konuda yardımcı olamıyorum. İsterseniz Ali’nin projelerini inceleyebilir, teknik deneyimini sorabilir veya bir iş teklifi iletebilirsiniz.";
+    const alternatives=()=>respond({answer:redirectText,alternatives:true,language});
     const refuse=en?"I can only discuss public portfolio information.":"Yalnızca herkese açık portfolyo bilgilerini paylaşabilirim.";
-    if (blockedMedia.test(question)) return NextResponse.json({answer:en?"I cannot generate code, images or media. Ask about Ali’s work instead.":"Kod, görsel veya medya üretemiyorum. Ali’nin projeleri ve deneyimi hakkında yardımcı olabilirim."});
+    if (blockedMedia.test(question)) return alternatives();
 
-    if(restricted(config.rules,question))return NextResponse.json({answer:refuse});
+    if(restricted(config.rules,question))return respond({answer:refuse,alternatives:true});
     const hello=welcome(question,!en,body.known===true);
-    if(hello)return NextResponse.json(hello);
+    if(hello)return respond(hello);
     const section=sectionFor(question);
     const firstName=!body.brief && !section && !opportunity(question) && !/istiyorum|yaptır|yaptir|ortaklı|i need|i want/i.test(question) && visitorName(question,body.asked===true);
-    if(firstName && !isBlockedQuestion(firstName))return NextResponse.json({
+    if(firstName && !isBlockedQuestion(firstName))return respond({
       answer:en?"Lovely to meet you, "+firstName+"! Are you exploring Ali’s work or thinking about a project together?":
         "Tanıştığımıza memnun oldum, "+firstName+"! Ali’nin çalışmalarını mı merak ediyorsunuz, yoksa aklınızda birlikte çalışabileceğiniz bir proje mi var?",
       introduced:true,private:true
     },{headers:{"Cache-Control":"private, no-store"}});
-    const reply = safeResponse(question,language);
+
     if (isBlockedQuestion(question)) {
       if (settings.contactFormEnabled && (opportunity(question) || body.brief)) {
         const evidence = createEvidence(session,{topic:"Hiring / collaboration",tone:"Neutral",details:[]});
-        return NextResponse.json({answer:en?"Please use Contact Ali below for your offer. Keep personal details out of the chat.":"Teklifinizi aşağıdaki iletişim formuyla Ali’ye iletebilirsiniz. Kişisel bilgilerinizi sohbet yerine formda paylaşın.",evidence});
+        return respond({answer:en?"Please use Contact Ali below for your offer. Keep personal details out of the chat.":"Teklifinizi aşağıdaki iletişim formuyla Ali’ye iletebilirsiniz. Kişisel bilgilerinizi sohbet yerine formda paylaşın.",evidence});
       }
-      return NextResponse.json({answer:reply});
+      return alternatives();
     }
     const history=Array.isArray(body.history)?body.history.slice(-4).flatMap(token=>{
       const claim=typeof token==="string"?verifyEvidence(session,token):null;
@@ -91,60 +99,72 @@ export async function POST(request: NextRequest) {
       ? await consult(question, body.brief, getPortfolioProjects, language) : undefined;
     if (proposal) {
       const summary = proposal.brief ? summarize(proposal.brief) : "";
-      if (restricted(config.rules, proposal.answer, summary)) return NextResponse.json({answer:refuse});
+      if (restricted(config.rules, proposal.answer, summary)) return respond({answer:refuse,alternatives:true});
       const evidence = createEvidence(session, {...assessQuestion(question),topic:"Hiring / collaboration"});
-      return NextResponse.json({...proposal, summary, evidence, language:proposal.brief?.language ?? language});
-    }
-    const projectReply = projectGuide(question, body.project, await getPortfolioProjects(), !en);
-    if (projectReply) {
-      const {answer, project} = projectReply;
-      if (!isSafeOutput(answer) || restricted(config.rules,answer,project || "")) return NextResponse.json({answer:refuse});
-      const evidence = createEvidence(session, assessQuestion("project " + (project || "comparison")));
-      return NextResponse.json({...projectReply,section:"projects",evidence});
+      return respond({...proposal, summary, evidence, language:proposal.brief?.language ?? language});
     }
     const approved=followUp(question,history) || approvedQuestion(question);
-    if(restricted(config.rules,question,approved||""))return NextResponse.json({answer:refuse});
+    const projectReply = !approved ? projectGuide(question, body.project, await getPortfolioProjects(), !en) : undefined;
+    if (projectReply) {
+      const {answer, project} = projectReply;
+      if (!isSafeOutput(answer) || restricted(config.rules,answer,project || "")) return respond({answer:refuse,alternatives:true});
+      const evidence = createEvidence(session, assessQuestion("project " + (project || "comparison")));
+      return respond({...projectReply,section:"projects",evidence});
+    }
+    if(restricted(config.rules,question,approved||""))return respond({answer:refuse,alternatives:true});
     const assessment = assessQuestion(approved||question);
     const evidence = createEvidence(session,assessment,approved);
     const destination=sectionFor(approved||question) || section;
     if(section && (!approved || /^(?:projeler|projeleri|projects|skills|experience|profil|profile)$/.test(plain(question)))){
       const answer=await guide(section,!en);
-      if(!isSafeOutput(answer)||restricted(config.rules,answer))return NextResponse.json({answer:refuse});
-      return NextResponse.json({answer,section,evidence});
+      if(!isSafeOutput(answer)||restricted(config.rules,answer))return respond({answer:refuse,alternatives:true});
+      return respond({answer,section,evidence});
     }
-    if (!approved) return NextResponse.json({answer:reply || (en?"Try asking Who is Ali? or What projects has Ali built?":"Şu an belirli portfolyo sorularını yanıtlayabiliyorum. Örneğin “Ali kimdir?” veya “Ali hangi projeler üzerinde çalıştı?” diye sorabilirsin."),evidence});
+    if (!approved) return alternatives();
     const provider = process.env.ASSISTANT_PROVIDER?.trim() || "gemini";
     if (provider !== "gemini" && !(provider === "local" && process.env.NODE_ENV === "development")) return jsonError("Asistan yapılandırılmamış.",503);
     if (provider === "gemini" && !process.env.GEMINI_API_KEY?.trim()) {
       const target = destination || "projects";
       const answer = await guide(target,!en);
-      if (!isSafeOutput(answer) || restricted(config.rules,answer)) return NextResponse.json({answer:refuse});
-      return NextResponse.json({answer,section:target,language,evidence});
+      if (!isSafeOutput(answer) || restricted(config.rules,answer)) return respond({answer:refuse,alternatives:true});
+      return respond({answer,section:target,language,evidence,source:"guide"});
     }
     const context = sanitizeContext(await getAssistantContext(approved));
     context.language=language;
     const runtimeContext = formatAssistantRuntimeContext(context).slice(0,MAX_CONTEXT_LENGTH);
     const key=createHash("sha256").update(JSON.stringify(["language-v2",provider,process.env.GEMINI_MODEL,approved,context.language,runtimeContext,config.revision])).digest("hex");
     const cached=await lookup(key);
-    if(cached && isSafeOutput(cached) && !restricted(config.rules,cached))
-      return NextResponse.json({answer:cached,section:destination,language:context.language,evidence});
-    // Spend one quota unit before the network call; never retry automatically.
-    if (provider === "gemini") {
-      await reserveQuota(request.headers,"gemini",config).catch(async error=>{
-        if(error instanceof RateLimitError) await notifyOwner("quota");
-        throw error;
-      });
+    if(cached && isSafeOutput(cached) && !restricted(config.rules,cached)) {
+      await countMetric("cache");
+      return respond({answer:cached,section:destination,language,evidence,source:"cache"});
     }
-    const result = provider === "local"
-      ? await postToLocalModel(approved,context.language,runtimeContext)
-      : await generateGeminiAnswer(approved,context.language,runtimeContext);
+    let result:{answer?:unknown;latencyMs?:number;tokens?:number};
+    let modelUsage: number | undefined;
+    if (provider==="local") result=await postToLocalModel(approved,language,runtimeContext);
+    else {
+      try {
+        modelUsage=await reserveQuota(request.headers,"gemini",config);
+        result=await generateGeminiAnswer(approved,language,runtimeContext);
+        await countMetric("success");
+        if(result.tokens)await countMetric("tokens",result.tokens);
+      } catch(error) {
+        if(!(error instanceof RateLimitError || error instanceof GeminiRequestError)) throw error;
+        if(error instanceof GeminiRequestError)await countMetric("failed");
+        const limit=error instanceof RateLimitError || error.status===429;
+        await notifyOwner(limit?"quota":"assistant");
+        const target=destination || "projects";
+        const fallback=await guide(target,!en);
+        if(!isSafeOutput(fallback)||restricted(config.rules,fallback))return alternatives();
+        return respond({answer:fallback,source:limit?"limit":"fallback",section:target,language,evidence});
+      }
+    }
     const answer = typeof result.answer === "string" ? result.answer.trim() : "";
-    if (!isSafeOutput(answer)) return NextResponse.json({answer:context.language === "tr"
-      ? "Bu cevabı güvenli biçimde paylaşamıyorum. Ali'nin açık portfolyo bilgileri hakkında farklı bir soru sorabilirsin."
-      : "I can't safely share that response. Feel free to ask about another public portfolio topic.", evidence});
-    if(restricted(config.rules,answer))return NextResponse.json({answer:refuse});
+    if (!isSafeOutput(answer)||restricted(config.rules,answer)) return respond({
+      source:provider,modelUsage,modelLimit:config.visitor,tokens:result.tokens,
+      answer:redirectText,alternatives:true,evidence
+    });
     await remember(key,answer).catch(()=>undefined);
-    return NextResponse.json({answer,section:destination,language:context.language,latencyMs:result.latencyMs,evidence});
+    return respond({answer,section:destination,language,latencyMs:result.latencyMs,evidence,source:provider,tokens:result.tokens,modelUsage,modelLimit:config.visitor});
   } catch (error) {
     if (error instanceof RateLimitError) return jsonError("Şu anki asistan kullanım sınırına ulaşıldı. Daha sonra tekrar dene veya iletişim formunu kullan.",429);
     await notifyOwner(error instanceof GeminiRequestError && error.status===429 ? "quota":"assistant");

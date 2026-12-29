@@ -30,6 +30,7 @@ type Props = {
   onPanelKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
   summary: string;
   turkish: boolean;
+  usage: {used:number;limit:number}|null;
   leadOpen: boolean;
   setLeadOpen: (value: boolean) => void;
   onLeadSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -76,6 +77,7 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
     >
       <header className="flex h-[64px] shrink-0 items-center justify-between px-4 sm:px-5">
         {empty ? <span/> : <AssistantPet state={p.isLoading ? "thinking" : "idle"}/>}
+        {p.usage && <span className="ml-auto text-xs tabular-nums text-foreground/65">{p.turkish?"Bugünkü mesajlar":"Messages today"} · {p.usage.used}/{p.usage.limit}</span>}
         <button ref={closeRef} type="button" onClick={p.onClose} aria-label={p.turkish ? "Sohbeti kapat" : "Close chat"}
           className={`flex size-11 items-center justify-center rounded-full text-foreground/60 transition hover:bg-white/8 hover:text-foreground active:scale-95 motion-reduce:transform-none ${outline}`}>
           <X size={20} strokeWidth={1.6}/>
@@ -98,8 +100,8 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
                 {label:"Nasıl çalışıyor?",question:"Nasıl çalışıyor?",icon:BriefcaseBusiness},
                 {label:"Hangi teknolojiler kullanıldı?",question:"Hangi teknolojiler kullanıldı?",icon:Code2},
               ] : [
-                {label:"Projeleri gör",question:"Projeleri",icon:FolderOpen},
-                {label:"Teknik yetenekler",question:"Yetenekleri",icon:Code2},
+                {label:"Projeleri gör",question:"Ali hangi projeler üzerinde çalıştı?",icon:FolderOpen},
+                {label:"Teknik yetenekler",question:"Ali hangi teknolojileri kullanıyor?",icon:Code2},
                 {label:"Ali ile çalış",question:"Ali ile çalışmak istiyorum",icon:BriefcaseBusiness},
               ]) : p.project ? [
                 {label:"What does it do?",question:"What does it do?",icon:FolderOpen},
@@ -127,6 +129,18 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
               <AssistantPet/>
               <div className="min-w-0 flex-1 pt-1.5 pr-1">
                 <p className="whitespace-pre-wrap break-words text-[14px] leading-[1.8] text-foreground/90">{m.content}</p>
+                {m.source && <p className="mt-1.5 text-[11px] leading-4 text-foreground/55">
+                  {m.source==="gemini" ? "Gemini · "+m.modelUsage+"/"+m.modelLimit+(m.tr?" günlük sorgu":" daily calls")+(m.tokens?" · "+m.tokens+" token":"")
+                  : m.source==="cache" ? (m.tr?"Önbellek · Yeni sorgu yok":"Cache · No new call")
+                  : m.source==="limit" ? (m.tr?"Gemini sınırına ulaşıldı · Site bilgisi":"Gemini limit · Site data")
+                  : m.source==="fallback" ? (m.tr?"Gemini yanıt vermedi · Site bilgisi":"Gemini unavailable · Site data")
+                  : m.source==="local" ? (m.tr?"Yerel model":"Local model")
+                  : (m.tr?"Site bilgisi · Gemini kullanılmadı":"Site data · No Gemini call")}
+                </p>}
+                {m.alternatives && p.messages.at(-1)?.id===m.id && !p.sent && !p.leadOpen && <div className="mt-3 flex flex-wrap gap-2">
+                  {(m.tr?[["Projeler","Ali hangi projeler üzerinde çalıştı?"],["Deneyim","Ali'nin deneyimi nedir?"],["İş teklifi","İş teklifi vermek istiyorum"]]:[["Projects","What projects has Ali built?"],["Skills","What technologies are used in this portfolio?"],["Work together","I want to hire Ali"]]).map(([label,q])=>
+                    <button type="button" key={q} disabled={p.isLoading} onClick={()=>p.onSuggestion(q)} className={secondaryButton}>{label}</button>)}
+                </div>}
                 {m.note && <blockquote lang="tr" className="mt-3 rounded-2xl border border-foreground/10 bg-foreground/[.04] p-4">
                   <p className="whitespace-pre-wrap break-words font-serif text-lg leading-relaxed">“{m.note}”</p>
                   <cite className="mt-3 block text-right text-sm not-italic text-foreground/70">— Ali</cite>
