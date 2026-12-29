@@ -19,7 +19,7 @@ function createMessage(role: AssistantChatMessage["role"], content: string, priv
   return { id: randomId(), role, content, private: privateTurn };
 }
 
-export function AssistantChatWidget() {
+export function AssistantChatWidget({bubble=true,introTr,introEn}:{bubble?:boolean;introTr?:string;introEn?:string}) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const session = useRef("");
@@ -49,13 +49,14 @@ export function AssistantChatWidget() {
     const tr=navigator.language.toLowerCase().startsWith("tr");
     setTurkish(tr);
     conversationLanguage.current=tr?"tr":"en";
+    if(!bubble)return;
     try { if(sessionStorage.getItem("assistant-greeted"))return; } catch {}
     const timer=window.setTimeout(()=>{
       setWelcome(true);
       try { sessionStorage.setItem("assistant-greeted","1"); } catch {}
     },900);
     return ()=>window.clearTimeout(timer);
-  },[]);
+  },[bubble]);
   const [leadOpen, setLeadOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [sent, setSent] = useState(false);
@@ -264,7 +265,7 @@ export function AssistantChatWidget() {
     {welcome && !hint && !dismissed && !isOpen && <div className="fixed bottom-24 right-5 z-[79] flex w-[min(310px,calc(100vw-2.5rem))] items-start rounded-2xl border border-foreground/15 bg-card p-2 text-foreground shadow-xl sm:right-6">
       <button type="button" className="flex-1 p-2 text-left text-sm leading-5" onClick={()=>openProject("")}>
         <strong className="mb-1 block font-medium">{turkish?"Merhaba, ben Ali’nin asistanıyım.":"Hi, I’m Ali’s assistant."}</strong>
-        <span className="text-foreground/70">{turkish?"Projeleri incelemek veya bir iş teklifini konuşmak ister misiniz?":"Would you like to explore projects or discuss an opportunity?"}</span>
+        <span className="text-foreground/70">{turkish?introTr||"Projeleri incelemek veya bir iş teklifini konuşmak ister misiniz?":introEn||"Would you like to explore projects or discuss an opportunity?"}</span>
       </button>
       <button type="button" aria-label={turkish?"Karşılamayı kapat":"Dismiss greeting"} className="p-2" onClick={()=>setWelcome(false)}><X size={16}/></button>
     </div>}

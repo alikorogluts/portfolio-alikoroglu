@@ -131,6 +131,7 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
                 <p className="whitespace-pre-wrap break-words text-[14px] leading-[1.8] text-foreground/90">{m.content}</p>
                 {m.source && <p className="mt-1.5 text-[11px] leading-4 text-foreground/55">
                   {m.source==="gemini" ? "Gemini · "+m.modelUsage+"/"+m.modelLimit+(m.tr?" günlük sorgu":" daily calls")+(m.tokens?" · "+m.tokens+" token":"")
+                  : m.source==="custom" ? (m.tr?"Hazır yanıt":"Saved answer")
                   : m.source==="cache" ? (m.tr?"Önbellek · Yeni sorgu yok":"Cache · No new call")
                   : m.source==="filtered" ? (m.tr?"Gemini yanıtı filtrelendi · Site bilgisi":"Gemini response filtered · Site data")
                   : m.source==="limit" && m.reason==="minute" ? (m.tr?"Dakikalık sınır · Bir dakika sonra tekrar deneyin":"Minute limit · Try again in a minute")

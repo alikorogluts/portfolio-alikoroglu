@@ -32,57 +32,57 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   }));
 
   return (
-    <AdminShell title="Settings" description="Manage site behavior, visibility, contact and analytics settings.">
+    <AdminShell title="Site ayarları" description="Görünürlük, bakım modu, iletişim ve ziyaretçi ölçümleri.">
       <AdminFeedback message={success} />
       <AdminFeedback message={error} type="error" />
       <form action={updateSettings} className="grid gap-5">
         <SectionCard>
-          <h2 className="mb-5 text-lg font-medium">General</h2>
+          <h2 className="mb-5 text-lg font-medium">Genel</h2>
           <div className="grid gap-4 md:grid-cols-2">
-            <Field name="siteTitle" label="Site Title" value={settings?.siteTitle ?? "Ali Koroglu - Full-Stack & Mobile Developer"} required placeholder="Ali Koroglu - Full-Stack & Mobile Developer" description="Default browser title and metadata title for the portfolio." />
-            <Field name="defaultLanguage" label="Default Language" value={settings?.defaultLanguage ?? "en"} required placeholder="en" description="Language code used for document metadata." />
+            <Field name="siteTitle" label="Site başlığı" value={settings?.siteTitle ?? "Ali Koroglu - Full-Stack & Mobile Developer"} required placeholder="Ali Koroglu - Full-Stack & Mobile Developer" description="Sekmelerde ve arama sonuçlarında görünür." />
+            <Field name="defaultLanguage" label="Varsayılan dil" value={settings?.defaultLanguage ?? "en"} required placeholder="en" description="Sayfa dil kodu." />
             <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="siteDescription" className="text-white/65">Site Description</Label>
+              <Label htmlFor="siteDescription" className="text-white/65">Site açıklaması</Label>
               <Textarea id="siteDescription" name="siteDescription" defaultValue={settings?.siteDescription ?? ""} required placeholder="Short SEO description for search and social previews." className="min-h-24 border-white/10 bg-black/30 text-white placeholder:text-white/28" />
-              <FieldDescription>Default description for metadata, SEO and social previews.</FieldDescription>
+              <FieldDescription>Arama sonuçları ve bağlantı önizlemeleri için kullanılır.</FieldDescription>
             </div>
-            <Field name="footerCopyrightText" label="Footer Copyright Text" value={settings?.footerCopyrightText ?? ""} placeholder="© 2026 Ali Koroglu" description="Optional copyright line shown in the footer." />
+            <Field name="footerCopyrightText" label="Alt bilgi telif metni" value={settings?.footerCopyrightText ?? ""} placeholder="© 2026 Ali Koroglu" description="Sayfanın altında görünür." />
           </div>
         </SectionCard>
 
         <SectionCard>
-          <h2 className="mb-5 text-lg font-medium">Visibility</h2>
+          <h2 className="mb-5 text-lg font-medium">Görünürlük</h2>
           <div className="grid gap-3 md:grid-cols-2">
-            <Toggle name="maintenanceMode" label="Maintenance Mode" checked={settings?.maintenanceMode ?? false} description="When enabled, visitors will see the maintenance page instead of the portfolio." />
-            <Toggle name="showAvailabilityBadge" label="Show Availability Badge" checked={settings?.showAvailabilityBadge ?? true} description="Controls whether the profile availability status appears publicly." />
-            <Toggle name="showDownloadCvButton" label="Show Download CV Button" checked={settings?.showDownloadCvButton ?? true} description="Controls whether CV download buttons are shown when a CV URL exists." />
-            <Toggle name="showGithubButton" label="Show GitHub Button" checked={settings?.showGithubButton ?? true} description="Controls whether GitHub buttons are shown when a profile GitHub URL exists." />
-            <Toggle name="showEmailButton" label="Show Email Button" checked={settings?.showEmailButton ?? true} description="Controls whether email buttons are shown when a profile email exists." />
+            <Toggle name="maintenanceMode" label="Bakım modu" checked={settings?.maintenanceMode ?? false} description="Açıldığında ziyaretçiler yalnızca bakım sayfasını görür." />
+            <Toggle name="showAvailabilityBadge" label="İş fırsatlarına açıklık rozeti" checked={settings?.showAvailabilityBadge ?? true} description="Profildeki çalışma durumunu gösterir." />
+            <Toggle name="showDownloadCvButton" label="CV indirme düğmesi" checked={settings?.showDownloadCvButton ?? true} description="CV bağlantısı varsa gösterir." />
+            <Toggle name="showGithubButton" label="GitHub düğmesi" checked={settings?.showGithubButton ?? true} description="GitHub bağlantısı varsa gösterir." />
+            <Toggle name="showEmailButton" label="E-posta düğmesi" checked={settings?.showEmailButton ?? true} description="Profil adresi varsa gösterir." />
           </div>
         </SectionCard>
 
         <SectionCard>
-          <h2 className="mb-5 text-lg font-medium">Maintenance Page</h2>
+          <h2 className="mb-5 text-lg font-medium">Bakım sayfası</h2>
           <div className="grid gap-4 md:grid-cols-2">
-            <Field name="maintenanceTitle" label="Maintenance Title" value={settings?.maintenanceTitle ?? ""} placeholder="Portfolio updates in progress." description="Headline shown on the public maintenance page." />
-            <Field name="maintenanceExpectedBackAt" label="Expected Back At" value={settings?.maintenanceExpectedBackAt ?? ""} placeholder="Back soon" description="Optional public ETA text. Keep it human-readable." />
+            <Field name="maintenanceTitle" label="Bakım başlığı" value={settings?.maintenanceTitle ?? ""} placeholder="Portfolio updates in progress." description="Bakım sırasında gösterilen başlık." />
+            <Field name="maintenanceExpectedBackAt" label="Tahmini dönüş" value={settings?.maintenanceExpectedBackAt ?? ""} placeholder="Back soon" description="Ziyaretçilere gösterilecek süre veya tarih." />
             <MediaUrlInput
               assets={pickerAssets}
               name="maintenanceImageUrl"
-              label="Maintenance Image"
+              label="Bakım görseli"
               defaultValue={settings?.maintenanceImageUrl ?? ""}
               accept="IMAGE"
               placeholder="/uploads/images/maintenance.webp"
-              description="Optional maintenance visual. Leave empty to use the default dark orb visual."
+              description="Boş bırakırsanız varsayılan görsel gösterilir."
             />
             <MediaUrlInput
               assets={pickerAssets}
               name="ogImageUrl"
-              label="OpenGraph Image"
+              label="Paylaşım görseli"
               defaultValue={settings?.ogImageUrl ?? ""}
               accept="IMAGE"
               placeholder="/uploads/images/og-image.webp"
-              description="This image is shown when your portfolio is shared on LinkedIn, WhatsApp, Discord, X and other social platforms."
+              description="Sosyal medya paylaşımlarında görünür."
             />
             <div className="space-y-2 md:col-span-2">
               <Label htmlFor="maintenanceDescription" className="text-white/65">Maintenance Description</Label>
@@ -94,29 +94,24 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         </SectionCard>
 
         <SectionCard>
-          <h2 className="mb-5 text-lg font-medium">Contact</h2>
+          <h2 className="mb-5 text-lg font-medium">İletişim</h2>
           <div className="grid gap-4 md:grid-cols-2">
-            <Toggle name="contactFormEnabled" label="Contact Form Enabled" checked={settings?.contactFormEnabled ?? true} description="Controls whether visitors can submit the public contact form." />
-            <Field name="contactRecipientEmail" label="Contact Recipient Email" value={settings?.contactRecipientEmail ?? ""} placeholder="you@example.com" description="Optional inbox for contact notifications or routing." />
+            <Toggle name="contactFormEnabled" label="İletişim formu" checked={settings?.contactFormEnabled ?? true} description="Form ve asistan üzerinden iletişim talebi almayı açar." />
+            <Field name="contactRecipientEmail" label="İletişim adresi" value={settings?.contactRecipientEmail ?? ""} placeholder="you@example.com" description="Bildirimler sunucuda belirlenen OWNER_EMAIL_TO adresine gider. Bu alan gönderim adresini değiştirmez." />
           </div>
         </SectionCard>
 
         <SectionCard>
-          <h2 className="mb-5 text-lg font-medium">Analytics</h2>
+          <h2 className="mb-5 text-lg font-medium">Ziyaretçi ölçümleri</h2>
           <div className="grid gap-4 md:grid-cols-3">
-            <Toggle name="analyticsEnabled" label="Analytics Enabled" checked={settings?.analyticsEnabled ?? false} description="Turns public analytics script rendering on or off." />
-            <Field name="analyticsProvider" label="Analytics Provider" value={settings?.analyticsProvider ?? ""} placeholder="google" description="Supported: Google Analytics, Plausible, Umami" />
-            <Field name="analyticsId" label="Analytics ID" value={settings?.analyticsId ?? ""} placeholder="G-XXXXXXXXXX" description="Tracking ID or site key from your analytics provider." />
+            <Toggle name="analyticsEnabled" label="Analizi etkinleştir" checked={settings?.analyticsEnabled ?? false} description="Ziyaretçi ölçümünü etkinleştirir." />
+            <Field name="analyticsProvider" label="Analiz servisi" value={settings?.analyticsProvider ?? ""} placeholder="google" description="Supported: Google Analytics, Plausible, Umami" />
+            <Field name="analyticsId" label="Analiz kimliği" value={settings?.analyticsId ?? ""} placeholder="G-XXXXXXXXXX" description="Servisinizin sağladığı kimlik veya site anahtarı." />
           </div>
         </SectionCard>
 
-        <SectionCard className="border-red-400/15 bg-red-400/[0.025]">
-          <h2 className="mb-2 text-lg font-medium text-red-100">Danger Zone</h2>
-          <p className="text-sm text-white/45">Destructive site-wide actions can be added here later with confirmation.</p>
-        </SectionCard>
-
-        <div className="flex justify-end">
-          <SubmitButton pendingLabel="Saving settings...">Save Settings</SubmitButton>
+        <div className="sticky bottom-0 z-10 flex justify-end border-t border-white/10 bg-[#0b0e12] py-4">
+          <SubmitButton pendingLabel="Kaydediliyor…">Ayarları kaydet</SubmitButton>
         </div>
       </form>
     </AdminShell>

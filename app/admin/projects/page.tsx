@@ -11,56 +11,67 @@ import { EmptyState, SectionCard, StatusBadge } from "../admin-ui";
 import { AdminFeedback, ConfirmSubmitButton } from "../form-controls";
 
 type AdminProjectsPageProps = {
-  searchParams: Promise<{ success?: string; error?: string }>;
+  searchParams: Promise<{ success?: string; error?: string; q?:string; status?:string }>;
 };
 
 export default async function AdminProjectsPage({ searchParams }: AdminProjectsPageProps) {
-  await requireAdmin();
-  const { success, error } = await searchParams;
+  const user=await requireAdmin();
+  const { success, error, q="",status="" } = await searchParams;
+  const search=String(q).trim().slice(0,120);
   const projects = await prisma.portfolioProject.findMany({
+    where:{
+      ...(status==="live"||status==="draft"?{isPublished:status==="live"}:{}),
+      ...(search?{OR:[{title:{contains:search,mode:"insensitive"}},{stack:{contains:search,mode:"insensitive"}}]}:{})
+    },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
   });
 
   return (
-    <AdminShell title="Projects" description="Create, edit and publish portfolio projects.">
+    <AdminShell title="Projeler" description="Projeleri düzenleyin ve yayına alın. Asistan yayımlanan proje kartlarını kullanır.">
       <AdminFeedback message={success} />
       <AdminFeedback message={error} type="error" />
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex gap-4 text-sm"><span className="text-white/45">{projects.length} project records</span><Link href="/admin/projects/github" prefetch={false} className="text-emerald-200">Import from GitHub</Link></div>
+        <div className="flex gap-4 text-sm"><span className="text-white/45">{projects.length} proje</span>{["OWNER","ADMIN"].includes(user.role)&&<Link href="/admin/projects/github" prefetch={false} className="text-emerald-200">GitHub’dan aktar</Link>}</div>
         <Button asChild className="bg-white text-black hover:bg-white/85">
           <Link href="/admin/projects/new">
             <Plus className="mr-2 h-4 w-4" />
-            New Project
+            Yeni proje
           </Link>
         </Button>
       </div>
 
+      <form className="mb-5 flex flex-wrap gap-3 text-sm">
+        <input aria-label="Proje ara" name="q" maxLength={120} className="min-w-0 flex-1 basis-52 rounded-lg border border-white/15 bg-white/5 px-3 py-2.5" defaultValue={search} placeholder="Proje adı veya teknoloji ara"/>
+        <select aria-label="Yayın durumu" name="status" defaultValue={status} className="rounded-lg border border-white/15 bg-[#171b22] px-3 py-2"><option value="">Tümü</option><option value="live">Yayında</option><option value="draft">Taslak</option></select>
+        <button className="rounded-lg bg-white/10 px-4 py-2">Filtrele</button>
+        {(search||status)&&<Link className="p-2 text-teal-200" href="/admin/projects">Temizle</Link>}
+      </form>
       {projects.length === 0 ? (
         <EmptyState
           icon={FolderKanban}
-          title="No projects yet"
-          description="Create the first project to start managing portfolio content from the admin panel."
+          title="Proje bulunamadı"
+          description="Filtreyi değiştirin veya yeni proje ekleyin."
           action={
             <Button asChild className="bg-white text-black hover:bg-white/85">
               <Link href="/admin/projects/new">
                 <Plus className="mr-2 h-4 w-4" />
-                Create first project
+                Proje ekle
               </Link>
             </Button>
           }
         />
       ) : (
         <>
-          <div className="hidden overflow-hidden rounded-lg border border-white/10 bg-white/[0.025] lg:block">
+          <div className="hidden overflow-x-auto rounded-lg border border-white/10 bg-white/[0.025] lg:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-white/10 bg-white/[0.04] text-white/45">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Title</th>
-                  <th className="px-4 py-3 font-medium">Technologies</th>
-                  <th className="px-4 py-3 font-medium">Order</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Links</th>
-                  <th className="px-4 py-3 text-right font-medium">Actions</th>
+                  <th className="px-4 py-3 font-medium">Başlık</th>
+                  <th className="px-4 py-3 font-medium">Teknolojiler</th>
+                  <th className="px-4 py-3 font-medium">Sıra</th>
+                  <th className="px-4 py-3 font-medium">Durum</th>
+                  <th className="px-4 py-3 font-medium">Bağlantılar</th>
+                  <th className="px-4 py-3 text-right font-medium">İşlemler</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/10">
@@ -74,7 +85,7 @@ export default async function AdminProjectsPage({ searchParams }: AdminProjectsP
                     <td className="px-4 py-4 text-white/55">{project.sortOrder}</td>
                     <td className="px-4 py-4">
                       <StatusBadge tone={project.isPublished ? "success" : "warning"}>
-                        {project.isPublished ? "Published" : "Draft"}
+                        {project.isPublished ? "Yayında" : "Taslak"}
                       </StatusBadge>
                       {project.isFeatured ? <StatusBadge tone="neutral">Featured</StatusBadge> : null}
                     </td>
@@ -97,14 +108,14 @@ export default async function AdminProjectsPage({ searchParams }: AdminProjectsP
                         <Button asChild variant="outline" size="sm" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white">
                           <Link href={`/admin/projects/${project.id}/edit`}>
                             <Pencil className="mr-2 h-4 w-4" />
-                            Edit
+                            Düzenle
                           </Link>
                         </Button>
                         <form action={deleteProject}>
                           <input type="hidden" name="projectId" value={project.id} />
                           <ConfirmSubmitButton size="sm" confirmLabel="Delete project">
                             <Trash2 className="mr-2 h-4 w-4" />
-                            Delete
+                            Sil
                           </ConfirmSubmitButton>
                         </form>
                       </div>
@@ -124,22 +135,22 @@ export default async function AdminProjectsPage({ searchParams }: AdminProjectsP
                     <p className="mt-2 line-clamp-3 text-sm leading-6 text-white/50">{project.description}</p>
                   </div>
                   <StatusBadge tone={project.isPublished ? "success" : "warning"}>
-                    {project.isPublished ? "Published" : "Draft"}
+                    {project.isPublished ? "Yayında" : "Taslak"}
                   </StatusBadge>
                 </div>
-                <p className="mt-4 text-sm text-white/45">{project.stack ?? "No technology details"}</p>
+                <p className="mt-4 text-sm text-white/45">{project.stack ?? "Teknoloji belirtilmemiş"}</p>
                 <div className="mt-5 flex flex-wrap gap-2">
                   <Button asChild variant="outline" size="sm" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white">
                     <Link href={`/admin/projects/${project.id}/edit`}>
                       <Pencil className="mr-2 h-4 w-4" />
-                      Edit
+                      Düzenle
                     </Link>
                   </Button>
                   <form action={deleteProject}>
                     <input type="hidden" name="projectId" value={project.id} />
                     <ConfirmSubmitButton size="sm" confirmLabel="Delete project">
                       <Trash2 className="mr-2 h-4 w-4" />
-                      Delete
+                      Sil
                     </ConfirmSubmitButton>
                   </form>
                 </div>

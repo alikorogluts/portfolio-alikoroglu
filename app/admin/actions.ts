@@ -321,7 +321,7 @@ export async function markMessageRead(formData: FormData) {
   });
 
   revalidatePath("/admin/messages");
-  redirect(successUrl("/admin/messages", "Message marked as read."));
+  redirect(successUrl("/admin/messages", "Mesaj okundu olarak işaretlendi."));
 }
 
 export async function markMessageUnread(formData: FormData) {
@@ -344,7 +344,7 @@ export async function markMessageUnread(formData: FormData) {
   });
 
   revalidatePath("/admin/messages");
-  redirect(successUrl("/admin/messages", "Message marked as unread."));
+  redirect(successUrl("/admin/messages", "Mesaj okunmadı olarak işaretlendi."));
 }
 
 export async function archiveMessage(formData: FormData) {
@@ -366,7 +366,7 @@ export async function archiveMessage(formData: FormData) {
   });
 
   revalidatePath("/admin/messages");
-  redirect(successUrl("/admin/messages", "Message archived."));
+  redirect(successUrl("/admin/messages", "Mesaj arşivlendi."));
 }
 
 export async function deleteMessage(formData: FormData) {
@@ -385,7 +385,7 @@ export async function deleteMessage(formData: FormData) {
   });
 
   revalidatePath("/admin/messages");
-  redirect(successUrl("/admin/messages", "Message deleted successfully."));
+  redirect(successUrl("/admin/messages", "Mesaj silindi."));
 }
 
 export async function updateProfile(formData: FormData) {
@@ -616,4 +616,13 @@ export async function updateSettings(formData: FormData) {
   revalidatePath("/admin/settings");
   revalidatePath("/");
   redirect(successUrl("/admin/settings", "Settings saved successfully."));
+}
+
+export async function restoreMessage(formData:FormData){
+  const user=await requireAdmin();
+  const id=parseIdOrRedirect(formData,"messageId","/admin/messages","Message");
+  await prisma.contactMessage.update({where:{id},data:{archivedAt:null}});
+  await writeAuditLog({userId:user.id,action:AuditAction.UPDATE,entityType:"ContactMessage",entityId:id,summary:"Mesaj gelen kutusuna taşındı."});
+  revalidatePath("/admin/messages");
+  redirect(successUrl("/admin/messages","Mesaj gelen kutusuna taşındı."));
 }

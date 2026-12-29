@@ -21,6 +21,7 @@ export function MessagesFilter({ query, status }: { query: string; status: strin
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
+      if(value.trim()===query)return;
       const params = new URLSearchParams(currentParams);
       params.delete("success");
       params.delete("error");
@@ -40,7 +41,7 @@ export function MessagesFilter({ query, status }: { query: string; status: strin
     }, 250);
 
     return () => window.clearTimeout(timeout);
-  }, [currentParams, pathname, router, status, value]);
+  }, [currentParams, pathname, router, status, value, query]);
 
   function updateStatus(nextStatus: string) {
     const params = new URLSearchParams(currentParams);
@@ -68,7 +69,7 @@ export function MessagesFilter({ query, status }: { query: string; status: strin
         <Input
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          placeholder="Search name, email, subject or message"
+          placeholder="Ad, e-posta, konu veya mesaj ara"
           className="border-white/10 bg-black/30 pl-9 text-white placeholder:text-white/28"
         />
       </div>
@@ -77,10 +78,10 @@ export function MessagesFilter({ query, status }: { query: string; status: strin
         onChange={(event) => updateStatus(event.target.value)}
         className="h-10 rounded-md border border-white/10 bg-black/30 px-3 text-sm text-white outline-none"
       >
-        <option value="all">All</option>
-        <option value="unread">Unread</option>
-        <option value="read">Read</option>
-        <option value="archived">Archived</option>
+        <option value="all">Tümü</option>
+        <option value="unread">Okunmadı</option>
+        <option value="read">Okundu</option>
+        <option value="archived">Arşiv</option>
       </select>
     </div>
   );

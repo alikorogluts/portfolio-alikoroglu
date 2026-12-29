@@ -1,185 +1,197 @@
 "use client";
-
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, BriefcaseBusiness, FolderKanban, Home, ImageIcon, KeyRound, LockKeyhole, Mail, Menu, PanelLeftClose, PanelLeftOpen, Settings, ShieldCheck, Sparkles, UserRound, X } from "lucide-react";
-import { useState } from "react";
-
-import { Button } from "@/components/ui/button";
+import {
+  Activity,
+  BriefcaseBusiness,
+  FolderKanban,
+  Home,
+  ImageIcon,
+  KeyRound,
+  Mail,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  UserRound,
+  X,
+  ArrowUpRight,
+  Bot,
+  SlidersHorizontal,
+  PanelTop,
+} from "lucide-react";
+import { useState, useRef } from "react";
+import { LogoutButton } from "./logout-button";
 import { cn } from "@/lib/utils";
 
-import { LogoutButton } from "./logout-button";
-
-const navItems = [
-  { href: "/admin", label: "Dashboard", icon: Home },
-  { href: "/admin/profile", label: "Profile", icon: UserRound },
-  { href: "/admin/hero", label: "Hero", icon: Sparkles },
-  { href: "/admin/experience", label: "Experience", icon: BriefcaseBusiness },
-  { href: "/admin/projects", label: "Projects", icon: FolderKanban },
-  { href: "/admin/media", label: "Media", icon: ImageIcon },
-  { href: "/admin/skills", label: "Skills", icon: KeyRound },
-  { href: "/admin/highlights", label: "Highlights", icon: Sparkles },
-  { href: "/admin/messages", label: "Messages", icon: Mail },
-  { href: "/admin/assistant", label: "Assistant leads", icon: Sparkles },
-  { href: "/admin/security", label: "Security", icon: ShieldCheck },
-  { href: "/admin/audit-logs", label: "Audit Logs", icon: Activity },
-  { href: "/admin/settings", label: "Settings", icon: Settings },
-];
-
-type AdminNavProps = {
-  email: string;
+const groups = [
+  [
+    "Çalışma alanı",
+    [
+      ["", "Genel bakış", Home],
+      ["messages", "Mesajlar", Mail],
+      ["assistant", "Asistan ve talepler", Bot],
+      ["assistant/settings", "Asistan ayarları", SlidersHorizontal],
+    ],
+  ],
+  [
+    "Portfolyo",
+    [
+      ["projects", "Projeler", FolderKanban],
+      ["profile", "Profil", UserRound],
+      ["hero", "Açılış bölümü", PanelTop],
+      ["experience", "Deneyim", BriefcaseBusiness],
+      ["skills", "Yetenekler", KeyRound],
+      ["highlights", "Öne çıkanlar", Sparkles],
+      ["media", "Medya", ImageIcon],
+    ],
+  ],
+  [
+    "Yönetim",
+    [
+      ["settings", "Site ayarları", Settings],
+      ["security", "Güvenlik", ShieldCheck],
+      ["audit-logs", "İşlem geçmişi", Activity],
+    ],
+  ],
+] as const;
+type Props = { email: string; role: string };
+function Links({
+  role,
+  collapsed,
+  close,
+}: {
   role: string;
-};
-
-function isActivePath(pathname: string, href: string) {
-  return href === "/admin" ? pathname === href : pathname.startsWith(href);
-}
-
-function NavLinks({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
-  const pathname = usePathname();
-
+  collapsed?: boolean;
+  close?: () => void;
+}) {
+  const path = usePathname();
   return (
-    <nav className="grid gap-1">
-      {navItems.map((item) => {
-        const Icon = item.icon;
-        const isActive = isActivePath(pathname, item.href);
-
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            className={cn(
-              "group flex h-10 items-center gap-3 rounded-md px-3 text-sm text-white/58 transition hover:bg-white/[0.07] hover:text-white",
-              collapsed && "justify-center px-0",
-              isActive && "border border-white/10 bg-white/[0.09] text-white shadow-[0_0_24px_rgba(255,255,255,0.04)]",
-            )}
-          >
-            <Icon className={cn("h-4 w-4 text-white/38 transition group-hover:text-white/70", isActive && "text-white/80")} />
-            <span className={collapsed ? "sr-only" : ""}>{item.label}</span>
-          </Link>
-        );
-      })}
+    <nav aria-label="Yönetim">
+      {groups.map(([label, items]) => (
+        <div key={label} className="mb-5">
+          {!collapsed && (
+            <p className="mb-2 px-3 text-[11px] font-medium uppercase tracking-[.12em] text-slate-500">
+              {label}
+            </p>
+          )}
+          {items.map(([id, name, Icon]) => {
+            if (
+              (id === "assistant/settings" && role !== "OWNER") ||
+              (id === "assistant" && !["OWNER", "ADMIN"].includes(role))
+            )
+              return null;
+            const href = "/admin" + (id ? "/" + id : "");
+            const active =
+              path === href ||
+              (id === "projects" && path.startsWith(href + "/"));
+            return (
+              <Link
+                key={id}
+                href={href}
+                prefetch={false}
+                onClick={close}
+                title={name}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "mb-0.5 flex h-9 items-center gap-3 rounded-lg px-3 text-sm text-slate-300 hover:bg-white/5",
+                  active && "bg-teal-300/10 font-medium text-teal-200",
+                  collapsed && "justify-center px-0",
+                )}
+              >
+                <Icon size={17} />
+                <span className={collapsed ? "sr-only" : ""}>{name}</span>
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 }
-
-export function AdminSidebar({ email, role }: AdminNavProps) {
-  const [collapsed, setCollapsed] = useState(false);
-
+export function AdminSidebar({ email, role }: Props) {
+  const [small, toggle] = useState(false);
+  const Icon = small ? PanelLeftOpen : PanelLeftClose;
   return (
-    <aside className={`fixed inset-y-0 left-0 z-30 hidden border-r border-white/10 bg-[#050507]/85 p-5 backdrop-blur-xl transition-all lg:block ${collapsed ? "w-20" : "w-72"}`}>
-      <div className={`flex items-center ${collapsed ? "justify-center" : "justify-between"}`}>
-      <Link href="/admin" className={`flex items-center gap-3 ${collapsed ? "justify-center" : ""}`}>
-        <span className="flex h-10 w-10 items-center justify-center rounded-md border border-white/10 bg-white/[0.05]">
-          <LockKeyhole className="h-4 w-4 text-white/70" />
-        </span>
-        <span className={collapsed ? "sr-only" : ""}>
-          <span className="block text-sm font-medium text-white">Ali Koroglu</span>
-          <span className="block text-xs text-white/38">Admin Console</span>
-        </span>
-      </Link>
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        onClick={() => setCollapsed((value) => !value)}
-        className={`border-white/10 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white ${collapsed ? "absolute -right-4 top-6 h-8 w-8" : "h-8 w-8"}`}
-        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-      >
-        {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-      </Button>
+    <aside
+      data-small={small}
+      className={cn(
+        "peer fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-white/10 bg-[#101318] px-3 lg:flex",
+        small ? "w-20" : "w-64",
+      )}
+    >
+      <div className="flex h-16 shrink-0 items-center justify-between px-2">
+        {!small && (
+          <Link href="/admin" className="flex items-center gap-3 font-medium">
+            <span className="rounded-lg bg-teal-200 px-2 py-1.5 text-sm font-bold text-slate-950">
+              AK
+            </span>
+            Ali Köroğlu
+          </Link>
+        )}
+        <button
+          className="rounded-md p-2 text-slate-400 hover:bg-white/10"
+          onClick={() => toggle(!small)}
+          aria-label={small ? "Menüyü genişlet" : "Menüyü daralt"}
+        >
+          <Icon size={18} />
+        </button>
       </div>
-
-      <div className="mt-8">
-        <NavLinks collapsed={collapsed} />
+      <div className="min-h-0 flex-1 overflow-y-auto pt-4">
+        <Links role={role} collapsed={small} />
       </div>
-
-      <div className="absolute inset-x-5 bottom-5">
-        <div className={`mb-3 rounded-lg border border-white/10 bg-white/[0.035] p-3 ${collapsed ? "hidden" : ""}`}>
-          <p className="truncate text-sm text-white/80">{email}</p>
-          <p className="mt-1 text-xs uppercase tracking-[0.16em] text-white/35">{role}</p>
-        </div>
-        <LogoutButton iconOnly={collapsed} className={collapsed ? "px-0 sm:w-full" : "sm:w-full"} />
+      <div className="border-t border-white/10 py-3">
+        {!small && (
+          <p className="mb-3 truncate px-2 text-xs text-slate-400">{email}</p>
+        )}
+        <LogoutButton iconOnly={small} className="sm:w-full" />
       </div>
     </aside>
   );
 }
-
-export function AdminHeader({ email, role }: AdminNavProps) {
-  const [isOpen, setIsOpen] = useState(false);
-
+export function AdminHeader({ role, email }: Props) {
+  const drawer = useRef<HTMLDialogElement>(null);
   return (
-    <>
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#050507]/75 backdrop-blur-xl lg:ml-72">
-        <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={() => setIsOpen(true)}
-              className="border-white/10 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white lg:hidden"
-              aria-label="Open menu"
-            >
-              <Menu className="h-4 w-4" />
-            </Button>
-            <div>
-              <p className="text-sm font-medium text-white">Admin Panel</p>
-              <p className="hidden text-xs text-white/38 sm:block">Portfolio management and security center</p>
-            </div>
-          </div>
-
-          <div className="hidden items-center gap-3 sm:flex">
-            <div className="text-right">
-              <p className="text-sm text-white/78">{email}</p>
-              <p className="text-xs uppercase tracking-[0.16em] text-white/35">{role}</p>
-            </div>
-            <LogoutButton />
-          </div>
+    <header className="border-b border-white/10 lg:ml-64 lg:peer-data-[small=true]:ml-20">
+      <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 sm:px-8">
+        <div className="flex items-center gap-3 text-sm text-slate-400">
+          <button
+            className="p-2 lg:hidden"
+            onClick={() => drawer.current?.showModal()}
+            aria-label="Menüyü aç"
+          >
+            <Menu size={20} />
+          </button>
+          Portfolyo yönetimi
         </div>
-      </header>
-
-      {isOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <button type="button" className="absolute inset-0 bg-black/70" onClick={() => setIsOpen(false)} aria-label="Close menu" />
-          <aside className="relative h-full w-[min(320px,86vw)] border-r border-white/10 bg-[#050507] p-5 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <Link href="/admin" className="flex items-center gap-3" onClick={() => setIsOpen(false)}>
-                <span className="flex h-10 w-10 items-center justify-center rounded-md border border-white/10 bg-white/[0.05]">
-                  <LockKeyhole className="h-4 w-4 text-white/70" />
-                </span>
-                <span>
-                  <span className="block text-sm font-medium text-white">Ali Koroglu</span>
-                  <span className="block text-xs text-white/38">Admin Console</span>
-                </span>
-              </Link>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={() => setIsOpen(false)}
-                className="border-white/10 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white"
-                aria-label="Close menu"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-
-            <div className="mt-8">
-              <NavLinks onNavigate={() => setIsOpen(false)} />
-            </div>
-
-            <div className="absolute inset-x-5 bottom-5">
-              <div className="mb-3 rounded-lg border border-white/10 bg-white/[0.035] p-3">
-                <p className="truncate text-sm text-white/80">{email}</p>
-                <p className="mt-1 text-xs uppercase tracking-[0.16em] text-white/35">{role}</p>
-              </div>
-              <LogoutButton className="sm:w-full" />
-            </div>
-          </aside>
+        <Link
+          href="/"
+          target="_blank"
+          className="flex items-center gap-2 text-sm text-teal-200"
+        >
+          Siteyi aç <ArrowUpRight size={16} />
+        </Link>
+      </div>
+      <dialog
+        ref={drawer}
+        className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-72 overflow-y-auto bg-[#101318] p-4 text-white backdrop:bg-black/70"
+      >
+        <div className="mb-5 flex items-center justify-between">
+          Ali Köroğlu
+          <button
+            aria-label="Menüyü kapat"
+            className="p-2"
+            onClick={() => drawer.current?.close()}
+          >
+            <X size={20} />
+          </button>
         </div>
-      ) : null}
-    </>
+        <Links role={role} close={() => drawer.current?.close()} />
+        <p className="mb-3 truncate text-sm text-slate-400">{email}</p>
+        <LogoutButton />
+      </dialog>
+    </header>
   );
 }

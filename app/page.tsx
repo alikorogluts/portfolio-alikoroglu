@@ -1,5 +1,6 @@
 import {WeeklyVisit} from "@/components/weekly-visit";
 import { AssistantChatWidget } from "@/components/assistant/AssistantChatWidget";
+import {options} from "@/lib/ai/options";
 import { assistantEnabled } from "@/lib/ai/assistant-control";
 import { Navigation } from "@/components/landing/navigation";
 import { HeroSection } from "@/components/landing/hero-section";
@@ -51,13 +52,14 @@ export default async function Home() {
   }
 
   const profile = await getPortfolioProfile();
-  const [hero, projects, experience, skillGroups, highlights, awards] = await Promise.all([
+  const [hero, projects, experience, skillGroups, highlights, awards, chat] = await Promise.all([
     getPortfolioHero(profile),
     getPortfolioProjects(),
     getPortfolioExperience(),
     getPortfolioSkills(),
     getPortfolioHighlights(),
     getPortfolioAwards(),
+    assistantEnabled()?options().then(({policy:{bubble,introTr,introEn}})=>({bubble,introTr,introEn})).catch(()=>undefined):undefined,
   ]);
 
   if (process.env.NODE_ENV === "development") {
@@ -83,7 +85,7 @@ export default async function Home() {
       <TestimonialsSection awards={awards} />
       <CtaSection profile={profile} settings={settings} />
       <FooterSection profile={profile} settings={settings} />
-      {assistantEnabled() && <AssistantChatWidget />}
+      {assistantEnabled() && <AssistantChatWidget {...chat} />}
     </main>
   );
 }

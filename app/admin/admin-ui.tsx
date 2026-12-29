@@ -16,7 +16,7 @@ export function SectionCard({ children, className }: SectionCardProps) {
   return (
     <section
       className={cn(
-        "rounded-lg border border-white/10 bg-white/[0.035] p-5 shadow-[0_18px_60px_rgba(0,0,0,0.24)] backdrop-blur-xl",
+        "min-w-0 rounded-xl border border-white/10 bg-[#12161c] p-5",
         className,
       )}
     >
@@ -26,15 +26,15 @@ export function SectionCard({ children, className }: SectionCardProps) {
 }
 
 export function FieldDescription({ children, className }: HelperTextProps) {
-  return <p className={cn("text-xs leading-5 text-white/42", className)}>{children}</p>;
+  return <p className={cn("text-xs leading-5 text-slate-400", className)}>{children}</p>;
 }
 
 export function FieldHint({ children, className }: HelperTextProps) {
-  return <p className={cn("text-xs leading-5 text-white/34", className)}>{children}</p>;
+  return <p className={cn("text-xs leading-5 text-slate-400", className)}>{children}</p>;
 }
 
 export function FieldHelpText({ children, className }: HelperTextProps) {
-  return <p className={cn("mt-1 text-xs leading-5 text-white/38", className)}>{children}</p>;
+  return <p className={cn("mt-1 text-xs leading-5 text-slate-400", className)}>{children}</p>;
 }
 
 type Tone = "neutral" | "success" | "warning" | "danger";
@@ -64,9 +64,9 @@ export function StatCard({
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-sm text-white/45">{label}</p>
+          <p className="text-sm text-slate-400">{label}</p>
           <p className="mt-3 text-2xl font-medium tracking-[-0.01em] text-white">{value}</p>
-          <p className="mt-2 text-xs leading-5 text-white/38">{description}</p>
+          <p className="mt-2 text-xs leading-5 text-slate-400">{description}</p>
         </div>
         <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-md border", toneStyles[tone])}>
           <Icon className="h-4 w-4" />
@@ -93,7 +93,7 @@ export function EmptyState({
         <Icon className="h-5 w-5" />
       </span>
       <h2 className="mt-5 text-lg font-medium text-white">{title}</h2>
-      <p className="mt-2 max-w-md text-sm leading-6 text-white/45">{description}</p>
+      <p className="mt-2 max-w-md text-sm leading-6 text-slate-400">{description}</p>
       {action ? <div className="mt-5">{action}</div> : null}
     </SectionCard>
   );

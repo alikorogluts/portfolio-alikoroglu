@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 
 export function SubmitButton({
   children,
-  pendingLabel = "Saving...",
+  pendingLabel = "Kaydediliyor…",
   className,
   size,
 }: {
@@ -40,9 +40,9 @@ export function SubmitButton({
 
 export function ConfirmSubmitButton({
   children,
-  title = "Are you sure?",
-  description = "This action cannot be undone.",
-  confirmLabel = "Delete",
+  title = "Emin misiniz?",
+  description = "Bu işlem geri alınamaz.",
+  confirmLabel = "Sil",
   className,
   size,
 }: {
@@ -67,7 +67,7 @@ export function ConfirmSubmitButton({
           disabled={pending}
           className={cn("border-red-400/20 bg-red-400/5 text-red-200 hover:bg-red-400/10 hover:text-red-100", className)}
         >
-          {pending ? "Working..." : children}
+          {pending ? "İşleniyor…" : children}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent className="border-white/10 bg-[#070708] text-white">
@@ -77,7 +77,7 @@ export function ConfirmSubmitButton({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white">
-            Cancel
+            İptal
           </AlertDialogCancel>
           <AlertDialogAction
             className="bg-red-500 text-white hover:bg-red-400"

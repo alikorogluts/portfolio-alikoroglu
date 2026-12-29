@@ -117,3 +117,24 @@ assert.match(msg.subject,/teklifi/);
 assert.equal(ownerMessage("quota","Limit","https://example.org","").reply_to,undefined);
 assert.match(publicQuestion("Ali hangi işlere açık?",cards,"")?.question||"",/fırsatlarına/);
 assert.match(publicQuestion("İngilizce biliyor mu?",cards,"")?.question||"",/İngilizce/);
+
+import {defaults,encodePolicy,decodePolicy,policySchema,routeQuestion} from "../lib/ai/routing";
+const policy=policySchema.parse({...defaults,blocked:"yasak ifade",routes:[
+  {trigger:"mobil",match:"phrase",action:"gemini",value:"Ali'nin Flutter projeleri neler?"},
+  {trigger:"Mobil uygulama",match:"exact",action:"reply",value:"Uygulamalar projelerde."},
+  {trigger:"iş var",match:"phrase",action:"offer",value:""},
+  {trigger:"borsa",match:"phrase",action:"block",value:""}
+]});
+assert.deepEqual(decodePolicy(encodePolicy(policy)),policy);
+assert.equal(decodePolicy("eski filtre").blocked,"eski filtre");
+assert.equal(routeQuestion(policy,"mobil uygulama?").action,"reply");
+assert.equal(routeQuestion(policy,"Mobil geliştirici").action,"gemini");
+assert.equal(routeQuestion(policy,"Otomobil").action,"auto");
+assert.equal(routeQuestion(policy,"Mobil şifre").action,"protected");
+assert.equal(routeQuestion(policy,"Mobil yasak ifade").action,"block");
+assert.equal(routeQuestion(policy,"Size bir iş var!").action,"offer");
+assert.equal(routeQuestion(policy,"Borsa").action,"block");
+assert.equal(policySchema.safeParse({...policy,routes:[...policy.routes,policy.routes[0]]}).success,false);
+assert.equal(policySchema.safeParse({...policy,cacheMinutes:-1}).success,false);
+assert.equal(policySchema.safeParse({...policy,routes:[{...policy.routes[0],value:"test@example.com"}]}).success,false);
+console.log("Routing policy, legacy settings and validation checks passed");

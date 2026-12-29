@@ -3,7 +3,7 @@ import { Archive, Check, Inbox, MailOpen, Trash2 } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-import { archiveMessage, deleteMessage, markMessageRead, markMessageUnread } from "../actions";
+import { restoreMessage, archiveMessage, deleteMessage, markMessageRead, markMessageUnread } from "../actions";
 import { AdminShell } from "../admin-shell";
 import { EmptyState, FieldDescription, SectionCard, StatusBadge } from "../admin-ui";
 import { AdminFeedback, ConfirmSubmitButton, SubmitButton } from "../form-controls";
@@ -14,9 +14,9 @@ type MessagesPageProps = {
 };
 
 function formatDate(date: Date) {
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat("tr-TR", {
     dateStyle: "short",
-    timeStyle: "short",
+    timeStyle: "short", timeZone:"Europe/Istanbul",
   }).format(date);
 }
 
@@ -45,13 +45,13 @@ export default async function AdminMessagesPage({ searchParams }: MessagesPagePr
   });
 
   return (
-    <AdminShell title="Messages" description="Manage messages submitted from the public contact form.">
+    <AdminShell title="Gelen kutusu" description="İletişim formundan gelen mesajları inceleyin ve yanıtlayın.">
       <AdminFeedback message={success} />
       <AdminFeedback message={error} type="error" />
       <SectionCard className="mb-5">
         <MessagesFilter query={query} status={status} />
         <FieldDescription className="mt-3">
-          Unread messages need attention, read messages stay in the inbox, and archived messages are hidden from the default view.
+          Arşivlenen mesajları Arşiv filtresinden geri alabilirsiniz.
         </FieldDescription>
       </SectionCard>
 
@@ -59,8 +59,8 @@ export default async function AdminMessagesPage({ searchParams }: MessagesPagePr
         {messages.length === 0 ? (
           <EmptyState
             icon={Inbox}
-            title="No messages found"
-            description="No contact messages match the selected filter. New messages will appear here."
+            title="Mesaj bulunamadı"
+            description="Bu filtreyle eşleşen mesaj yok."
           />
         ) : null}
 
@@ -69,9 +69,9 @@ export default async function AdminMessagesPage({ searchParams }: MessagesPagePr
             <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-3">
-                  <h2 className="text-lg font-medium text-white">{message.subject}</h2>
+                  <h2 id={"msg-"+message.id} className="scroll-mt-6 target:text-teal-200 text-lg font-medium text-white">{message.subject}</h2>
                   <StatusBadge tone={message.archivedAt ? "neutral" : message.isRead ? "neutral" : "warning"}>
-                    {message.archivedAt ? "Archived" : message.isRead ? "Read" : "New"}
+                    {message.archivedAt ? "Arşiv" : message.isRead ? "Okundu" : "Yeni"}
                   </StatusBadge>
                 </div>
                 <p className="mt-2 text-sm text-white/50">
@@ -82,39 +82,41 @@ export default async function AdminMessagesPage({ searchParams }: MessagesPagePr
                 </div>
               </div>
 
-              <div className="flex shrink-0 gap-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <a className="rounded-lg px-3 py-2 text-sm text-teal-200" href={"mailto:"+encodeURIComponent(message.email).replace("%40","@")+"?subject="+encodeURIComponent("Re: "+message.subject)}>Yanıtla</a>
+                {message.archivedAt&&<form action={restoreMessage}><input type="hidden" name="messageId" value={message.id}/><SubmitButton size="sm">Geri al</SubmitButton></form>}
                 {!message.isRead ? (
                   <form action={markMessageRead}>
                     <input type="hidden" name="messageId" value={message.id} />
-                    <SubmitButton size="sm" pendingLabel="Marking..." className="border border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white">
+                    <SubmitButton size="sm" pendingLabel="İşleniyor…" className="border border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white">
                       <Check className="mr-2 h-4 w-4" />
-                      Read
+                      Okundu
                     </SubmitButton>
                   </form>
                 ) : null}
                 {message.isRead ? (
                   <form action={markMessageUnread}>
                     <input type="hidden" name="messageId" value={message.id} />
-                    <SubmitButton size="sm" pendingLabel="Marking..." className="border border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white">
+                    <SubmitButton size="sm" pendingLabel="İşleniyor…" className="border border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white">
                       <MailOpen className="mr-2 h-4 w-4" />
-                      Unread
+                      Okunmadı
                     </SubmitButton>
                   </form>
                 ) : null}
                 {!message.archivedAt ? (
                   <form action={archiveMessage}>
                     <input type="hidden" name="messageId" value={message.id} />
-                    <ConfirmSubmitButton size="sm" confirmLabel="Archive message" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white">
+                    <ConfirmSubmitButton size="sm" title="Mesaj arşivlensin mi?" description="Arşivden geri alabilirsiniz." confirmLabel="Arşivle" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white">
                       <Archive className="mr-2 h-4 w-4" />
-                      Archive
+                      Arşivle
                     </ConfirmSubmitButton>
                   </form>
                 ) : null}
                 <form action={deleteMessage}>
                   <input type="hidden" name="messageId" value={message.id} />
-                  <ConfirmSubmitButton size="sm" confirmLabel="Delete message">
+                  <ConfirmSubmitButton size="sm" confirmLabel="Sil">
                     <Trash2 className="mr-2 h-4 w-4" />
-                    Delete
+                    Sil
                   </ConfirmSubmitButton>
                 </form>
               </div>

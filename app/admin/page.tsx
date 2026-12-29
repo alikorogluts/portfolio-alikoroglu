@@ -1,225 +1,244 @@
 import Link from "next/link";
-import { Activity, ArrowRight, FolderKanban, KeyRound, Mail, ShieldAlert } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
+import {
+  Mail,
+  FolderKanban,
+  Bot,
+  BriefcaseBusiness,
+  ChevronRight,
+  ArrowUpRight,
+  TriangleAlert,
+} from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-
+import { dailyStats } from "@/lib/ai/usage";
+import { options } from "@/lib/ai/options";
+import { mailStatus } from "@/lib/notify-owner";
 import { AdminShell } from "./admin-shell";
-import { MiniBarChart, SectionCard, StatCard, StatusBadge } from "./admin-ui";
+import { StatCard, SectionCard } from "./admin-ui";
 
-function formatDate(date: Date | null) {
-  if (!date) {
-    return "None yet";
-  }
-
-  return new Intl.DateTimeFormat("tr-TR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(date);
-}
-
-function getLastSevenDays() {
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date();
-    date.setDate(date.getDate() - (6 - index));
-    date.setHours(0, 0, 0, 0);
-    return date;
-  });
-}
-
-export default async function AdminDashboardPage() {
+export default async function Dashboard() {
   const user = await requireAdmin();
-  const sevenDaysAgo = new Date();
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
-  sevenDaysAgo.setHours(0, 0, 0, 0);
-
-  const [
-    projectCount,
-    publishedProjectCount,
-    messageCount,
-    unreadMessageCount,
-    failedLoginCount,
-    currentAdmin,
-    recentAuditLogs,
-    recentLoginLogs,
-    loginActivity,
-  ] = await Promise.all([
-    prisma.portfolioProject.count(),
-    prisma.portfolioProject.count({ where: { isPublished: true } }),
-    prisma.contactMessage.count(),
-    prisma.contactMessage.count({ where: { isRead: false } }),
-    prisma.adminLoginLog.count({
-      where: {
-        status: { in: ["FAILED", "TWO_FACTOR_FAILED", "LOCKED"] },
-        createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-      },
-    }),
-    prisma.adminUser.findUnique({
-      where: { id: user.id },
-      select: { lastLoginAt: true, twoFactorEnabled: true },
-    }),
-    prisma.adminAuditLog.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 6,
-      include: { user: { select: { email: true } } },
-    }),
-    prisma.adminLoginLog.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 6,
-    }),
-    prisma.adminLoginLog.findMany({
-      where: { createdAt: { gte: sevenDaysAgo } },
-      select: { createdAt: true },
-    }),
-  ]);
-
-  const loginChart = getLastSevenDays().map((day) => {
-    const nextDay = new Date(day);
-    nextDay.setDate(day.getDate() + 1);
-
-    return {
-      label: new Intl.DateTimeFormat("tr-TR", { weekday: "short" }).format(day),
-      value: loginActivity.filter((log) => log.createdAt >= day && log.createdAt < nextDay).length,
-    };
-  });
-
+  const allowed = ["OWNER", "ADMIN"].includes(user.role);
+  const [published, total, unread, messages, failed, account, assistant] =
+    await Promise.all([
+      prisma.portfolioProject.count({ where: { isPublished: true } }),
+      prisma.portfolioProject.count(),
+      prisma.contactMessage.count({
+        where: { archivedAt: null, isRead: false },
+      }),
+      prisma.contactMessage.findMany({
+        where: { archivedAt: null },
+        orderBy: { createdAt: "desc" },
+        take: 6,
+        select: {
+          id: true,
+          name: true,
+          subject: true,
+          isRead: true,
+          createdAt: true,
+        },
+      }),
+      prisma.adminLoginLog.count({
+        where: {
+          status: { in: ["FAILED", "TWO_FACTOR_FAILED", "LOCKED"] },
+          createdAt: { gte: new Date(Date.now() - 86400000) },
+        },
+      }),
+      prisma.adminUser.findUnique({
+        where: { id: user.id },
+        select: { twoFactorEnabled: true, lastLoginAt: true },
+      }),
+      allowed
+        ? Promise.all([
+            dailyStats(),
+            options(),
+            prisma.$queryRaw<
+              { id: string; name: string; createdAt: Date; jobs: boolean }[]
+            >`SELECT id,name,"createdAt",'Hiring / collaboration'=ANY(topics) AS jobs FROM "AssistantLead" WHERE "createdAt">=NOW()-INTERVAL '30 days' ORDER BY "createdAt" DESC`,
+          ]).catch(() => null)
+        : null,
+    ]);
+  const [stats, config, leads] = assistant ?? [
+    {} as Record<string, number>,
+    null,
+    [],
+  ];
+  const jobs = leads.filter((l) => l.jobs).length;
+  const errors = [
+    "mail-config",
+    "mail-auth",
+    "mail-from",
+    "mail-limit",
+    "mail-error",
+  ].reduce((n, k) => n + (stats[k] || 0), 0);
+  const cards = [
+    {
+      href: "messages?status=unread",
+      label: "Okunmamış mesaj",
+      value: String(unread),
+      description: "Gelen kutusuna git",
+      icon: Mail,
+    },
+    ...(allowed
+      ? [
+          {
+            href: "assistant",
+            label: "İş fırsatı",
+            value: assistant ? String(jobs) : "—",
+            description: assistant
+              ? leads.length + " talep · Son 30 gün"
+              : "Veri alınamadı",
+            icon: BriefcaseBusiness,
+          },
+          {
+            href: "assistant#usage",
+            label: "Gemini kullanımı",
+            value: config ? (stats.gemini || 0) + " / " + config.daily : "—",
+            description:
+              config?.policy.mode === "site"
+                ? "Site modu açık"
+                : "Bugün · " + (stats.tokens || 0) + " token",
+            icon: Bot,
+          },
+        ]
+      : []),
+    {
+      href: "projects",
+      label: "Yayındaki proje",
+      value: String(published),
+      description: total - published + " taslak",
+      icon: FolderKanban,
+    },
+  ];
+  const feed = [
+    ...messages.map((m) => ({
+      ...m,
+      href: "messages#msg-" + m.id,
+      kind: m.isRead ? "Mesaj" : "Yeni mesaj",
+    })),
+    ...leads
+      .slice(0, 6)
+      .map((l) => ({
+        ...l,
+        href: "assistant#lead-" + l.id,
+        kind: l.jobs ? "İş fırsatı" : "Talep",
+        subject: "Asistan üzerinden iletişim",
+      })),
+  ]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, 6);
   return (
-    <AdminShell title="Dashboard" description={`${user.email} signed in with ${user.role.toLowerCase()} access.`}>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Total Projects"
-          value={projectCount.toString()}
-          description={`${publishedProjectCount} projects published`}
-          icon={FolderKanban}
-          tone="neutral"
-        />
-        <StatCard
-          label="Total Messages"
-          value={messageCount.toString()}
-          description={`${unreadMessageCount} unread messages`}
-          icon={Mail}
-          tone={unreadMessageCount > 0 ? "warning" : "neutral"}
-        />
-        <StatCard
-          label="Failed Attempts"
-          value={failedLoginCount.toString()}
-          description="Risky attempts in the last 24 hours"
-          icon={ShieldAlert}
-          tone={failedLoginCount > 0 ? "danger" : "success"}
-        />
-        <StatCard
-          label="Last Login"
-          value={formatDate(currentAdmin?.lastLoginAt ?? null)}
-          description="Last successful admin session"
-          icon={KeyRound}
-          tone="neutral"
-        />
+    <AdminShell
+      title="Genel bakış"
+      description="İletişim talepleri, yayın durumu ve bugün dikkat gerektiren işlemler."
+    >
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.map(({ href, ...card }) => (
+          <Link
+            className="rounded-xl transition hover:ring-1 hover:ring-teal-200/50"
+            href={"/admin/" + href}
+            key={href}
+          >
+            <StatCard {...card} tone="success" />
+          </Link>
+        ))}
       </div>
-
-      <div className="mt-6 grid gap-5 xl:grid-cols-[1.1fr_0.9fr]">
+      <div className="my-5 grid items-start gap-5 xl:grid-cols-[1.8fr_1fr]">
         <SectionCard>
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h2 className="text-lg font-medium">Login Activity</h2>
-              <p className="mt-1 text-sm text-white/45">Admin login activity over the last 7 days</p>
-            </div>
-            <StatusBadge tone="neutral">7 days</StatusBadge>
-          </div>
-          <div className="mt-6">
-            <MiniBarChart values={loginChart} tone="success" />
-          </div>
-        </SectionCard>
-
-        <SectionCard>
-          <h2 className="text-lg font-medium">Message / Project Summary</h2>
-          <p className="mt-1 text-sm text-white/45">Content volume and inbox overview</p>
-          <div className="mt-6">
-            <MiniBarChart
-              values={[
-                { label: "Projects", value: projectCount },
-                { label: "Published", value: publishedProjectCount },
-                { label: "Messages", value: messageCount },
-                { label: "New", value: unreadMessageCount },
-              ]}
-              tone="neutral"
-            />
-          </div>
-        </SectionCard>
-      </div>
-
-      <div className="mt-6 grid gap-5 xl:grid-cols-3">
-        <SectionCard className="xl:col-span-1">
-          <h2 className="text-lg font-medium">Security Status</h2>
-          <div className="mt-4 flex items-center justify-between rounded-md border border-white/10 bg-black/20 p-4">
-            <div>
-              <p className="text-sm text-white/45">Google Authenticator</p>
-              <p className="mt-1 text-base text-white">{currentAdmin?.twoFactorEnabled ? "2FA active" : "2FA disabled"}</p>
-            </div>
-            <StatusBadge tone={currentAdmin?.twoFactorEnabled ? "success" : "warning"}>
-              {currentAdmin?.twoFactorEnabled ? "Secure" : "Recommended"}
-            </StatusBadge>
-          </div>
-          <Button asChild className="mt-4 w-full bg-white text-black hover:bg-white/85">
-            <Link href="/admin/security">
-              Manage Security
-              <ArrowRight className="ml-2 h-4 w-4" />
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-medium">Son talepler</h2>
+            <Link href="/admin/messages" className="text-sm text-teal-200">
+              Gelen kutusu →
             </Link>
-          </Button>
+          </div>
+          {!feed.length && (
+            <p className="py-8 text-sm text-slate-400">
+              Henüz iletişim talebi gelmedi.
+            </p>
+          )}
+          {feed.map((m) => (
+            <Link
+              href={"/admin/" + m.href}
+              key={m.href}
+              className="flex items-center gap-3 border-t border-white/10 py-4 text-sm hover:text-teal-200"
+            >
+              <span className="min-w-0 flex-1">
+                <strong className="block truncate font-medium">{m.name}</strong>
+                <span className="mt-1 block truncate text-xs text-slate-400">
+                  {m.subject}
+                </span>
+              </span>
+              <span className="text-right text-xs text-teal-200">
+                {m.kind}
+                <time className="mt-1 block text-slate-400">
+                  {m.createdAt.toLocaleString("tr-TR", {
+                    timeZone: "Europe/Istanbul",
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </time>
+              </span>
+              <ChevronRight size={16} />
+            </Link>
+          ))}
         </SectionCard>
-
-        <SectionCard>
-          <h2 className="text-lg font-medium">Recent Login Attempts</h2>
-          <div className="mt-4 grid gap-3">
-            {recentLoginLogs.map((log) => (
-              <div key={log.id} className="rounded-md border border-white/10 bg-black/20 p-3">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="truncate text-sm text-white/75">{log.email}</p>
-                  <StatusBadge tone={log.status === "SUCCESS" ? "success" : log.status === "TWO_FACTOR_REQUIRED" ? "warning" : "danger"}>
-                    {log.status}
-                  </StatusBadge>
-                </div>
-                <p className="mt-2 text-xs text-white/35">{formatDate(log.createdAt)}</p>
-              </div>
+        <div className="grid gap-4">
+          <SectionCard>
+            <h2 className="mb-3 font-medium">Hızlı işlemler</h2>
+            {[
+              ["projects/new", "Proje ekle"],
+              ...(user.role === "OWNER"
+                ? [["assistant/settings", "Asistanı yapılandır"]]
+                : []),
+              ["settings", "Site ayarları"],
+              ["audit-logs", "İşlem geçmişi"],
+            ].map(([path, label]) => (
+              <Link
+                key={path}
+                href={"/admin/" + path}
+                className="flex items-center justify-between py-2.5 text-sm text-slate-300 hover:text-teal-200"
+              >
+                {label}
+                <ArrowUpRight size={16} />
+              </Link>
             ))}
-          </div>
-        </SectionCard>
-
-        <SectionCard>
-          <h2 className="text-lg font-medium">Recent Audit Logs</h2>
-          <div className="mt-4 grid gap-3">
-            {recentAuditLogs.map((log) => (
-              <div key={log.id} className="rounded-md border border-white/10 bg-black/20 p-3">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm text-white/75">{log.action}</p>
-                  <Activity className="h-4 w-4 text-white/35" />
-                </div>
-                <p className="mt-2 line-clamp-2 text-xs leading-5 text-white/45">{log.summary}</p>
-              </div>
-            ))}
-          </div>
-        </SectionCard>
-      </div>
-
-      <SectionCard className="mt-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-lg font-medium">Quick Actions</h2>
-            <p className="mt-1 text-sm text-white/45">Frequently used admin actions</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white">
-              <Link href="/admin/projects/new">New Project</Link>
-            </Button>
-            <Button asChild variant="outline" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white">
-              <Link href="/admin/messages">Open Messages</Link>
-            </Button>
-            <Button asChild variant="outline" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white">
-              <Link href="/admin/audit-logs">View Logs</Link>
-            </Button>
-          </div>
+          </SectionCard>
+          <SectionCard className="space-y-3 text-sm">
+            <h2 className="text-base font-medium">Sistem durumu</h2>
+            {allowed &&
+              (!assistant ||
+                errors > 0 ||
+                mailStatus() !== "resend" ||
+                stats.failed > 0 ||
+                !process.env.GEMINI_API_KEY) && (
+                <Link
+                  href="/admin/assistant#usage"
+                  className="flex gap-2 text-amber-200"
+                >
+                  <TriangleAlert size={18} />
+                  Asistan veya e-posta ayarlarını kontrol et
+                </Link>
+              )}
+            <Link href="/admin/security" className="block text-slate-300">
+              İki adımlı doğrulama ·{" "}
+              {account?.twoFactorEnabled ? "Açık" : "Kapalı"}
+            </Link>
+            <Link href="/admin/audit-logs" className="block text-slate-300">
+              Son 24 saatte {failed} başarısız giriş
+            </Link>
+            {account?.lastLoginAt && (
+              <p className="text-xs text-slate-400">
+                Son giriş ·{" "}
+                {account.lastLoginAt.toLocaleString("tr-TR", {
+                  timeZone: "Europe/Istanbul",
+                })}
+              </p>
+            )}
+          </SectionCard>
         </div>
-      </SectionCard>
+      </div>
     </AdminShell>
   );
 }
