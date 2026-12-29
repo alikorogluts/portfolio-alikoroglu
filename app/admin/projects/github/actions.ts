@@ -13,8 +13,7 @@ const input=z.object({
   stack:z.string().trim().max(1000), confirmed:z.literal("on"),
 });
 export async function saveImport(form:FormData){
-  const user=await requireAdmin();
-  if(!["OWNER","ADMIN"].includes(user.role)) redirect("/admin");
+  const user=await requireAdmin("github.import");
   const parsed=input.safeParse(Object.fromEntries(form));
   if(!parsed.success) redirect(path+"?error=invalid");
   const {slug,id,version,title,description,stack}=parsed.data;
@@ -44,8 +43,7 @@ export async function saveImport(form:FormData){
 
 const snapshot=z.object({title:z.string(),description:z.string(),stack:z.string().nullable(),githubUrl:z.string().nullable()});
 export async function undoImport(form:FormData){
-  const user=await requireAdmin();
-  if(!["OWNER","ADMIN"].includes(user.role))redirect("/admin");
+  const user=await requireAdmin("github.import");
   try{
     await prisma.$transaction(async tx=>{
       const log=await tx.adminAuditLog.findFirstOrThrow({where:{id:String(form.get("log")),entityType:"PortfolioProject",

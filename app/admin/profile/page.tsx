@@ -15,7 +15,7 @@ type AdminProfilePageProps = {
 };
 
 export default async function AdminProfilePage({ searchParams }: AdminProfilePageProps) {
-  await requireAdmin();
+  await requireAdmin("content.write");
   const { success, error } = await searchParams;
   const [profile, mediaAssets] = await Promise.all([
     prisma.portfolioProfile.findFirst({ orderBy: { updatedAt: "desc" } }),

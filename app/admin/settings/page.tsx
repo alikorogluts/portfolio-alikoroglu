@@ -15,7 +15,7 @@ type SettingsPageProps = {
 };
 
 export default async function SettingsPage({ searchParams }: SettingsPageProps) {
-  await requireAdmin();
+  await requireAdmin("site.manage");
   const { success, error } = await searchParams;
   const [settings, mediaAssets] = await Promise.all([
     prisma.siteSettings.findFirst({ orderBy: { updatedAt: "desc" } }),

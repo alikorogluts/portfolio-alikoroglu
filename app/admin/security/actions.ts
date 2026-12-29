@@ -138,7 +138,7 @@ async function verifyCurrentPassword(userId: string, currentPassword: string) {
 }
 
 export async function revokeOtherSessions() {
-  const user = await requireAdmin();
+  const user = await requireAdmin("account.self");
   const cookieStore = await cookies();
   const currentToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   const currentTokenHash = currentToken ? hashSessionToken(currentToken) : null;
@@ -166,7 +166,7 @@ export async function revokeOtherSessions() {
 }
 
 export async function logoutFromAllDevices() {
-  const user = await requireAdmin();
+  const user = await requireAdmin("account.self");
   const now = new Date();
 
   const result = await prisma.adminSession.updateMany({
@@ -191,7 +191,7 @@ export async function logoutFromAllDevices() {
 }
 
 export async function changePassword(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("account.self");
   const parsed = passwordChangeSchema.safeParse({
     currentPassword: getString(formData, "currentPassword"),
     newPassword: getString(formData, "newPassword"),
@@ -247,7 +247,7 @@ export async function changePassword(formData: FormData) {
 }
 
 export async function changeEmail(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("account.self");
   const parsed = emailChangeSchema.safeParse({
     currentPassword: getString(formData, "currentPassword"),
     newEmail: getString(formData, "newEmail"),

@@ -9,7 +9,7 @@ type AdminShellProps = {
 };
 
 export async function AdminShell({ children, title, description }: AdminShellProps) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("account.self");
 
   return (
     <main lang="tr" className="min-h-screen bg-[#0b0e12] text-white [color-scheme:dark]">

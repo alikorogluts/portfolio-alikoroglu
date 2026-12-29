@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Users,
   Activity,
   BriefcaseBusiness,
   FolderKanban,
@@ -24,6 +25,8 @@ import {
 } from "lucide-react";
 import { useState, useRef } from "react";
 import { LogoutButton } from "./logout-button";
+import {canOpen,roleNames} from "@/lib/admin-access";
+import type {AdminRole} from "@prisma/client";
 import { cn } from "@/lib/utils";
 
 const groups = [
@@ -51,19 +54,20 @@ const groups = [
   [
     "Yönetim",
     [
+      ["team","Ekip ve yetkiler",Users],
       ["settings", "Site ayarları", Settings],
       ["security", "Güvenlik", ShieldCheck],
       ["audit-logs", "İşlem geçmişi", Activity],
     ],
   ],
 ] as const;
-type Props = { email: string; role: string };
+type Props = { email: string; role: AdminRole };
 function Links({
   role,
   collapsed,
   close,
 }: {
-  role: string;
+  role: AdminRole;
   collapsed?: boolean;
   close?: () => void;
 }) {
@@ -78,11 +82,7 @@ function Links({
             </p>
           )}
           {items.map(([id, name, Icon]) => {
-            if (
-              (id === "assistant/settings" && role !== "OWNER") ||
-              (id === "assistant" && !["OWNER", "ADMIN"].includes(role))
-            )
-              return null;
+            if(!canOpen(role,id))return null;
             const href = "/admin" + (id ? "/" + id : "");
             const active =
               path === href ||
@@ -144,7 +144,7 @@ export function AdminSidebar({ email, role }: Props) {
       </div>
       <div className="border-t border-white/10 py-3">
         {!small && (
-          <p className="mb-3 truncate px-2 text-xs text-slate-400">{email}</p>
+          <p className="mb-3 truncate px-2 text-xs text-slate-400">{roleNames[role]} · {email}</p>
         )}
         <LogoutButton iconOnly={small} className="sm:w-full" />
       </div>
@@ -189,7 +189,7 @@ export function AdminHeader({ role, email }: Props) {
           </button>
         </div>
         <Links role={role} close={() => drawer.current?.close()} />
-        <p className="mb-3 truncate text-sm text-slate-400">{email}</p>
+        <p className="mb-3 truncate text-sm text-slate-400">{roleNames[role]} · {email}</p>
         <LogoutButton />
       </dialog>
     </header>

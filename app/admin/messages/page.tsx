@@ -21,7 +21,7 @@ function formatDate(date: Date) {
 }
 
 export default async function AdminMessagesPage({ searchParams }: MessagesPageProps) {
-  await requireAdmin();
+  await requireAdmin("inbox.manage");
   const { q = "", status = "all", success, error } = await searchParams;
   const query = q.trim();
   const messages = await prisma.contactMessage.findMany({

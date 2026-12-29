@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import {can} from "@/lib/admin-access";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { weeklyReport } from "@/lib/weekly";
@@ -29,8 +29,7 @@ export default async function AssistantLeadsPage({
   searchParams: Promise<{ q?: string; kind?: string }>;
 }) {
   const params = await searchParams;
-  const user = await requireAdmin();
-  if (!["OWNER", "ADMIN"].includes(user.role)) redirect("/admin");
+  const user = await requireAdmin("inbox.manage");
   let leads: Lead[] = [];
   let report: Awaited<ReturnType<typeof weeklyReport>> | undefined,
     cap = 0;
@@ -91,7 +90,7 @@ export default async function AssistantLeadsPage({
       description="Bugünkü kullanım ve son 30 günde onaylanan iletişim talepleri."
     >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm">
-        {user.role === "OWNER" && (
+        {can(user.role,"assistant.configure") && (
           <Link
             className="rounded-lg bg-teal-200 px-4 py-2 font-medium text-slate-950"
             href="/admin/assistant/settings"

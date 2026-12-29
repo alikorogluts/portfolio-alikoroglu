@@ -1,3 +1,4 @@
+import { can, roleNames } from "@/lib/admin-access";
 import Link from "next/link";
 import {
   Mail,
@@ -16,9 +17,70 @@ import { mailStatus } from "@/lib/notify-owner";
 import { AdminShell } from "./admin-shell";
 import { StatCard, SectionCard } from "./admin-ui";
 
-export default async function Dashboard() {
-  const user = await requireAdmin();
-  const allowed = ["OWNER", "ADMIN"].includes(user.role);
+export default async function Dashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{ access?: string }>;
+}) {
+  const user = await requireAdmin("account.self");
+  const denied = (await searchParams).access === "denied";
+  const allowed = can(user.role, "inbox.manage");
+  const notice = denied ? (
+    <p
+      role="alert"
+      className="mb-5 rounded-lg bg-amber-300/10 p-4 text-sm text-amber-200"
+    >
+      Bu işlem için yetkiniz yok. Gerekirse site sahibiyle görüşün.
+    </p>
+  ) : null;
+  if (!allowed) {
+    const [total, published] = await Promise.all([
+      prisma.portfolioProject.count(),
+      prisma.portfolioProject.count({ where: { isPublished: true } }),
+    ]);
+    const write = can(user.role, "content.write");
+    return (
+      <AdminShell
+        title="Genel bakış"
+        description={
+          roleNames[user.role] +
+          " · " +
+          (write
+            ? "İçerikleri düzenleyebilir ve yayımlayabilirsiniz. Silme işlemleri yöneticilere aittir."
+            : "Projeleri görüntüleyebilir ve kendi hesabınızı yönetebilirsiniz.")
+        }
+      >
+        {notice}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Link href="/admin/projects?status=live">
+            <StatCard
+              label="Yayındaki projeler"
+              value={String(published)}
+              description="Yayını incele"
+              icon={FolderKanban}
+            />
+          </Link>
+          <Link href="/admin/projects?status=draft">
+            <StatCard
+              label="Taslaklar"
+              value={String(total - published)}
+              description="Taslakları incele"
+              icon={FolderKanban}
+            />
+          </Link>
+        </div>
+        <div className="mt-6 flex flex-wrap gap-5 text-sm text-teal-200">
+          {write && (
+            <>
+              <Link href="/admin/projects/new">Proje ekle →</Link>
+              <Link href="/admin/media">Medya yükle →</Link>
+            </>
+          )}
+          <Link href="/admin/security">Hesap güvenliği →</Link>
+        </div>
+      </AdminShell>
+    );
+  }
   const [published, total, unread, messages, failed, account, assistant] =
     await Promise.all([
       prisma.portfolioProject.count({ where: { isPublished: true } }),
@@ -116,14 +178,12 @@ export default async function Dashboard() {
       href: "messages#msg-" + m.id,
       kind: m.isRead ? "Mesaj" : "Yeni mesaj",
     })),
-    ...leads
-      .slice(0, 6)
-      .map((l) => ({
-        ...l,
-        href: "assistant#lead-" + l.id,
-        kind: l.jobs ? "İş fırsatı" : "Talep",
-        subject: "Asistan üzerinden iletişim",
-      })),
+    ...leads.slice(0, 6).map((l) => ({
+      ...l,
+      href: "assistant#lead-" + l.id,
+      kind: l.jobs ? "İş fırsatı" : "Talep",
+      subject: "Asistan üzerinden iletişim",
+    })),
   ]
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
     .slice(0, 6);
@@ -132,6 +192,7 @@ export default async function Dashboard() {
       title="Genel bakış"
       description="İletişim talepleri, yayın durumu ve bugün dikkat gerektiren işlemler."
     >
+      {notice}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map(({ href, ...card }) => (
           <Link
@@ -189,8 +250,11 @@ export default async function Dashboard() {
             <h2 className="mb-3 font-medium">Hızlı işlemler</h2>
             {[
               ["projects/new", "Proje ekle"],
-              ...(user.role === "OWNER"
+              ...(can(user.role, "assistant.configure")
                 ? [["assistant/settings", "Asistanı yapılandır"]]
+                : []),
+              ...(can(user.role, "team.manage")
+                ? [["team", "Ekip ve yetkiler"]]
                 : []),
               ["settings", "Site ayarları"],
               ["audit-logs", "İşlem geçmişi"],

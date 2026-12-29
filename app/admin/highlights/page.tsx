@@ -1,3 +1,4 @@
+import {can} from "@/lib/admin-access";
 import { Trash2 } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -16,7 +17,7 @@ type HighlightsPageProps = {
 };
 
 export default async function HighlightsPage({ searchParams }: HighlightsPageProps) {
-  await requireAdmin();
+  const user=await requireAdmin("content.write");
   const { success, error } = await searchParams;
   const items = await prisma.portfolioHighlight.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }] });
 
@@ -36,12 +37,12 @@ export default async function HighlightsPage({ searchParams }: HighlightsPagePro
               <StatusBadge tone={item.isPublished ? "success" : "warning"}>{item.isPublished ? "Published" : "Draft"}</StatusBadge>
             </div>
             <HighlightForm item={item} submitLabel="Save" />
-            <form action={deleteHighlight} className="mt-3">
+            {can(user.role,"content.delete")&&<form action={deleteHighlight} className="mt-3">
               <input type="hidden" name="id" value={item.id} />
               <ConfirmSubmitButton size="sm" confirmLabel="Delete highlight">
                 <Trash2 className="mr-2 h-4 w-4" /> Delete
               </ConfirmSubmitButton>
-            </form>
+            </form>}
           </SectionCard>
         ))}
       </div>

@@ -20,7 +20,7 @@ function getRequestMetadata(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const currentUser = await requireAdmin();
+  const currentUser = await requireAdmin("account.self");
   const body = await request.json().catch(() => null);
   const parsed = enableTwoFactorSchema.safeParse(body);
 

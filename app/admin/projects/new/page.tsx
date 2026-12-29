@@ -7,7 +7,7 @@ import { ProjectForm } from "../project-form";
 import type { MediaPickerAsset } from "../../media/media-picker";
 
 export default async function NewProjectPage() {
-  await requireAdmin();
+  await requireAdmin("content.write");
   const mediaAssets = await prisma.adminMediaAsset.findMany({ where: { kind: "IMAGE" }, orderBy: { createdAt: "desc" } });
   const pickerAssets: MediaPickerAsset[] = mediaAssets.map((asset) => ({
     id: asset.id,

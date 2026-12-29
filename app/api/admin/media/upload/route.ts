@@ -4,7 +4,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { requireAdmin } from "@/lib/auth";
+import {can} from "@/lib/admin-access";
+import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -67,7 +68,9 @@ function getRequestMetadata(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const user = await requireAdmin();
+  const user = await getCurrentUser();
+  if(!user || !can(user.role,"media.upload"))
+    return NextResponse.json({success:false,message:"Yükleme yetkiniz yok."},{status:user?403:401});
   const formData = await request.formData().catch(() => null);
   const file = formData?.get("file");
 

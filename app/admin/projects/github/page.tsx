@@ -2,7 +2,6 @@ import { notifyOwner } from "@/lib/notify-owner";
 import {undoImport} from "./actions";
 import {ConfirmSubmitButton} from "../../form-controls";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { publicRepositories } from "@/lib/github-projects";
@@ -10,8 +9,7 @@ import { AdminShell } from "../../admin-shell";
 import { Preview } from "./preview";
 
 export default async function ImportPage({searchParams}:{searchParams:Promise<{error?:string;restored?:string}>}){
-  const user=await requireAdmin();
-  if(!["ADMIN","OWNER"].includes(user.role)) redirect("/admin");
+  await requireAdmin("github.import");
   const [repos,projects,params]=await Promise.all([publicRepositories().catch(()=>null),
     prisma.portfolioProject.findMany({select:{id:true,slug:true,title:true,githubUrl:true,description:true,stack:true,updatedAt:true,isPublished:true},orderBy:{title:"asc"}}),searchParams]);
   const logs=await prisma.adminAuditLog.findMany({where:{entityType:"PortfolioProject",action:"PROJECT_UPDATED",summary:{startsWith:"GitHub import: "}},orderBy:{createdAt:"desc"},take:30});

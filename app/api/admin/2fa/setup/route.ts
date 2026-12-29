@@ -15,7 +15,7 @@ function getRequestMetadata(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const currentUser = await requireAdmin();
+  const currentUser = await requireAdmin("account.self");
   const admin = await prisma.adminUser.findUnique({
     where: { id: currentUser.id },
   });

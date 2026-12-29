@@ -9,6 +9,8 @@
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "eslint .",
+    "test": "pnpm test:access && pnpm assistant:policy:smoke && node --import tsx scripts/project-brief-smoke.ts",
+    "test:access": "node --conditions=react-server --import tsx --test scripts/admin-access.test.mjs",
     "assistant:generate": "node scripts/generate-portfolio-assistant-dataset.mjs",
     "assistant:validate": "node scripts/validate-portfolio-assistant-dataset.mjs",
     "assistant:context:smoke": "tsx scripts/assistant-context-smoke.ts",
@@ -19,7 +21,7 @@
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
     "db:seed": "prisma db seed",
-    "assistant:policy:smoke": "tsx scripts/assistant-policy-smoke.ts"
+    "assistant:policy:smoke": "node --import tsx scripts/assistant-policy-smoke.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

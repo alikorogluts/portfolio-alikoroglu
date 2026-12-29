@@ -13,7 +13,7 @@ type EditProjectPageProps = {
 };
 
 export default async function EditProjectPage({ params }: EditProjectPageProps) {
-  await requireAdmin();
+  await requireAdmin("content.write");
   const { id } = await params;
   const [project, mediaAssets] = await Promise.all([
     prisma.portfolioProject.findUnique({

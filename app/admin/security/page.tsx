@@ -23,7 +23,7 @@ type SecurityPageProps = {
 };
 
 export default async function SecurityPage({ searchParams }: SecurityPageProps) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("account.self");
   const { success, error } = await searchParams;
   const [admin, sessions] = await Promise.all([
     prisma.adminUser.findUnique({

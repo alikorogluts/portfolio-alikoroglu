@@ -1,3 +1,4 @@
+import {can,type Permission} from "./admin-access";
 import "server-only";
 
 import bcrypt from "bcryptjs";
@@ -115,30 +116,6 @@ async function writeLoginLog({
       email,
       status,
       reason,
-      ipAddress: metadata?.ipAddress ?? null,
-      userAgent: metadata?.userAgent ?? null,
-    },
-  });
-}
-
-async function writeAuditLog({
-  userId,
-  action,
-  summary,
-  metadata,
-}: {
-  userId: string;
-  action: AuditAction;
-  summary: string;
-  metadata?: RequestMetadata;
-}) {
-  await prisma.adminAuditLog.create({
-    data: {
-      userId,
-      action,
-      entityType: "AdminUser",
-      entityId: userId,
-      summary,
       ipAddress: metadata?.ipAddress ?? null,
       userAgent: metadata?.userAgent ?? null,
     },
@@ -386,7 +363,7 @@ export async function verifyTwoFactorLogin(token: string, metadata?: RequestMeta
 }
 
 export async function disableTwoFactorForCurrentUser(metadata?: RequestMetadata) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("account.self");
 
   await prisma.$transaction([
     prisma.adminUser.update({
@@ -502,13 +479,14 @@ export async function getCurrentUser(): Promise<CurrentAdminUser | null> {
   };
 }
 
-export async function requireAdmin() {
+export async function requireAdmin(permission: Permission) {
   const user = await getCurrentUser();
 
   if (!user) {
     redirect("/admin/login");
   }
 
+  if(!can(user.role,permission))redirect("/admin?access=denied");
   return user;
 }
 

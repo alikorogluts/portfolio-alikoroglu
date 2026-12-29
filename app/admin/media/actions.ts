@@ -42,7 +42,7 @@ function mediaRedirect(message: string, type: "success" | "error" = "success") {
 }
 
 export async function deleteMedia(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("content.delete");
   const parsedId = requiredString("Media asset").safeParse(formData.get("id"));
 
   if (!parsedId.success) {

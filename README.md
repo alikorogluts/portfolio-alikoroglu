@@ -1,6 +1,10 @@
 # Ali Köroğlu Portfolio & CMS
 
-My Next.js 16 portfolio uses PostgreSQL and Prisma to serve editable projects, media and site settings. The admin dashboard manages content, contact messages and account security.
+[![Portfolio checks](https://github.com/alikorogluts/portfolio-alikoroglu/actions/workflows/checks.yml/badge.svg)](https://github.com/alikorogluts/portfolio-alikoroglu/actions/workflows/checks.yml)
+
+A bilingual portfolio and content management system built with Next.js, TypeScript, PostgreSQL and Prisma. The assistant answers questions using published portfolio data and turns consented inquiries into leads. Four admin roles separate publishing, customer communication and account management.
+
+[Live portfolio](https://alikoroglu.vercel.app) · [Access matrix](#admin-access) · [Tests](#tests) · [Local setup](#getting-started)
 
 For the separate portfolio assistant dataset, see [dataset preparation](data/portfolio-assistant/README.md). Run `pnpm assistant:validate` to check the examples without regenerating them.
 
@@ -12,7 +16,7 @@ For the separate portfolio assistant dataset, see [dataset preparation](data/por
 
 ## Preview
 
-Screenshots are stored in `docs/screenshots/`.
+These screenshots show an earlier dashboard layout. The current navigation and actions depend on the signed-in role.
 
 | Public Portfolio | Admin Dashboard |
 | --- | --- |
@@ -141,6 +145,48 @@ Important Prisma models include:
 - `SiteSettings`
 - `ContactMessage`
 
+## Admin access
+
+The dashboard adapts to the signed-in user. Editors and viewers see project counts and content shortcuts. Only administrators and owners receive contact data, lead summaries and security activity.
+
+| Capability | Viewer | Editor | Admin | Owner |
+| --- | :---: | :---: | :---: | :---: |
+| View draft and published projects | ✓ | ✓ | ✓ | ✓ |
+| Manage own password, email, sessions and 2FA | ✓ | ✓ | ✓ | ✓ |
+| Create, edit and publish portfolio content | — | ✓ | ✓ | ✓ |
+| Upload media | — | ✓ | ✓ | ✓ |
+| Delete content or media | — | — | ✓ | ✓ |
+| Manage messages, leads and usage reports | — | — | ✓ | ✓ |
+| Review GitHub imports, site settings and audit logs | — | — | ✓ | ✓ |
+| Configure assistant rules, quotas and private replies | — | — | — | ✓ |
+| Create, suspend and change roles of non-owner accounts | — | — | — | ✓ |
+
+### Managing a team
+
+Provision the first active `OWNER` in the database. The seed script leaves credentials and existing roles untouched. Sign in at `/admin/login` and open **Ekip ve yetkiler** at `/admin/team`. New accounts default to Viewer in the form. Share the initial password through a secure channel and ask the member to change it at `/admin/security`. The dashboard does not email credentials.
+
+Role and status changes revoke the affected account’s sessions and record an audit entry in the same transaction. Stale submissions are rejected. Ownership changes and self-demotion are unavailable through the team form.
+
+[Permission policy](lib/admin-access.ts) defines the grants and navigation. [Session checks](lib/auth.ts) load the current database role for protected requests. Pages and server actions check permissions before accessing protected data. The upload handler returns HTTP 401 for missing sessions and 403 for insufficient access.
+
+### Assistant controls
+
+Owners can use `/admin/assistant/settings` to test a phrase without calling Gemini. Route it to a reviewed portfolio question, a saved response, a hiring conversation or a blocked topic. Privacy checks and the blocklist take priority over configurable matches. Exact matches take precedence over phrase rules.
+
+The same page controls Turkish and English greetings, the welcome bubble, response style, cache duration and request limits. Saving creates a new settings revision. The usage dashboard at `/admin/assistant` separates provider calls, cache hits, local responses and delivery failures.
+
+## Tests
+
+After installing dependencies, run the checks from the repository root.
+
+| Command | Coverage |
+| --- | --- |
+| `pnpm test` | Access control, assistant policy, bilingual routing and project intake |
+| `pnpm test:access` | Role matrix, session validity, direct mutations, upload access, owner protection, conflict detection and session revocation |
+| `pnpm exec tsc --noEmit` | Type checking |
+
+The [access tests](scripts/admin-access.test.mjs) run the application’s actual authorization and server action code with synthetic sessions and in-memory database substitutes. They do not modify real accounts or require production secrets. [GitHub Actions](.github/workflows/checks.yml) runs type checks and tests on pushes and pull requests targeting main.
+
 ## Admin Routes
 
 - `/admin`
@@ -148,6 +194,10 @@ Important Prisma models include:
 - `/admin/profile`
 - `/admin/hero`
 - `/admin/projects`
+- `/admin/projects/github`
+- `/admin/team`
+- `/admin/assistant`
+- `/admin/assistant/settings`
 - `/admin/experience`
 - `/admin/skills`
 - `/admin/highlights`
@@ -266,12 +316,12 @@ ASSISTANT_DAILY_LIMIT=15
 ASSISTANT_SIGNING_SECRET=replace_with_a_random_secret_at_least_24_characters
 ```
 
-Run `pnpm dev` and open http://localhost:3000. Production is disabled by default; explicitly enable only after testing migration, cloud quota, UI and privacy protections.
+Run `pnpm dev` and open http://localhost:3000. Set `ASSISTANT_ENABLED=false` to disable the assistant. Without an explicit flag, production activation depends on the Vercel environment, database and signing secret.
 
 - Application-wide Gemini requests: at most 15/day by default (configurable 1–100), 3/minute, 6/day per visitor network. Daily counters reset at midnight Pacific time, as Google quotas do. Counts are atomic PostgreSQL reservations before requests, fail closed if the database is unavailable, and do not retry paid/failed calls. Other apps using the same Google project can consume its quota separately; these are not Google billing guarantees.
 - Inputs: at most 400 characters. Context: at most 6,000 characters; model output: at most 256 tokens. Public professional questions only. Policy and response checks are defense in depth, not a guarantee that a generative model can never produce an unwanted answer.
 - Personal information, credentials, prompt injection and code requests are rejected or redirected. Only matching reviewed question templates and filtered portfolio facts go to Gemini; no contact details or private access codes are intentionally sent.
-- Consent-based contact requests: visitors can end a chat and submit their name, email and optional note. The server derives rough topic and observed-language tone labels using rules, without extra LLM calls. No raw chat transcript is stored. Signed turn claims expire after 30 minutes. Leads are visible to OWNER/ADMIN only at `/admin/assistant`; delete individually, or expired leads are purged on the next lead submission/admin visit after 30 days. The app does not store raw IP addresses.
+- Consent-based contact requests: visitors can end a chat and submit their name, email and optional note. The server derives rough topic and observed-language tone labels using rules, without extra LLM calls. No raw chat transcript is stored. Signed turn claims expire after 30 minutes. Leads are visible to OWNER/ADMIN only at `/admin/assistant`; delete individually, or expired leads are purged on a subsequent submission or scheduled cleanup after 30 days. Assistant lead records omit raw IP addresses.
 - Optional private replies: set `ASSISTANT_PRIVATE_CODE_HASH` to the SHA-256 hash of a high-entropy, at least 16-character secret and `ASSISTANT_PRIVATE_REPLIES_JSON` to a server-side JSON array of at least two distinct approved strings (maximum 500 characters each). An exact `private: <secret>` request uses a separate rate-limited local code path, never Gemini or lead capture. Messages are randomly selected without repeating the previous response in the current open chat session. Do not use a person's name alone as the secret or place real codes/messages in this repository. Leave both variables unset to disable the feature.
 - For the original local model, set `ASSISTANT_PROVIDER=local` (development only), start the Python FastAPI service as documented in `services/local-llm/README.md`, and use `pnpm dev`.
 
@@ -324,9 +374,33 @@ DATABASE_URL="postgresql://USER:PASSWORD@HOST:6543/DATABASE?schema=public&pgboun
 - SEO hardening
 - Sitemap and `robots.txt`
 - Blog module
-- Role-based permissions
-- Email notification system
-- Analytics dashboard
+
+## Operations
+
+### GitHub project review and owner alerts
+
+Open **Projects → Import from GitHub** as an owner or admin. The page fetches up to 100 recently pushed public owner repositories and excludes archived projects, disabled repositories, forks and the profile repository. It requires no access token. Choose the existing CMS record manually for renamed projects. Review each value and the GitHub link, then confirm. A new record starts unpublished. Existing published projects change immediately on confirmation. The transaction checks the record version and writes the before/after values to the audit log. No background publication or removal occurs.
+
+Run `node scripts/prepare-env.mjs` to add missing settings to .env. For an existing split setup, `node scripts/prepare-env.mjs --merge-local` moves non-overlapping .env.local settings into .env and keeps a private backup outside the repository. Set PORTFOLIO_GITHUB_OWNER and NEXT_PUBLIC_SITE_URL in the server environment. To enable Resend, configure RESEND_API_KEY, OWNER_EMAIL_FROM (verified sender), OWNER_EMAIL_TO and OWNER_EMAIL_ENABLED=true. New contact messages and opted-in assistant leads send separate notifications. Password and account email changes also send alerts. Operational alerts for assistant failures, quota rejection, contact storage failures and GitHub lookup failures are deduplicated per event per UTC hour. Delivery is best effort. Check provider logs on failure. No external uptime monitoring is included.
+
+Model questions come from reviewed templates, public topic matching and owner-defined routing rules. Unknown input is handled locally. Run `pnpm assistant:policy:smoke` after changing routing logic. Never seed an existing production CMS to refresh projects.
+
+### Assistant operations
+
+Apply migrations before switching traffic. Run `node scripts/prepare-env.mjs` from the repository root, verify the target database, then run `pnpm exec prisma migrate deploy` and `pnpm db:generate`. Copy the generated CRON_SECRET into the production environment. Do not commit server configuration.
+
+- The chat widget uses the browser language for the initial greeting and automatically detects Turkish or English questions. Closing the widget clears private turns from browser memory while keeping regular conversation history. Reviewed follow-ups use the last applicable signed topic among four recent turns. Reset clears this context. The browser keeps chat text in memory only.
+- The database caches safe public answers for one hour by default (configurable from 0 to 1,440 minutes) per canonical question, public context, language, provider, model and settings revision. Hits still count against abuse limits. A miss reserves quota before calling Gemini.
+- Owners manage additional blocked phrases, request limits and encrypted replies at /admin/assistant/settings. Limits cannot exceed the environment ceiling for daily requests. Preserve the encryption key. Clearing replies restores server defaults. Contact forms use body limits, spam checks, hidden fields and per-network quotas. Outside Vercel, traffic shares one visitor bucket.
+- /admin/assistant shows the last complete UTC week. Vercel Schedules (weekly-report) calls /api/cron/weekly Mondays at 06:00 UTC with a bearer secret of at least 24 characters. It cleans expired data and emails totals when owner notifications are configured. Visitor counts approximate distinct weekly network addresses on Vercel with analytics enabled. Shared networks may undercount. Collaboration counts include only opted-in assistant leads with a matching topic.
+- /admin/projects/github offers a preview and restore for unchanged projects among the latest 30 versioned updates. New drafts, older unversioned imports and subsequent edits are excluded. This changes portfolio data only.
+
+
+### Database connectivity and Vercel Schedules
+
+Use the Supabase transaction pooler (port 6543) for DATABASE_URL and the session pooler (port 5432) for DIRECT_URL, both for the same project. Prisma CLI uses DIRECT_URL when set. The runtime continues using DATABASE_URL. Before deploying, run `node scripts/prepare-env.mjs` and check the warnings. Then run `pnpm exec prisma migrate status` and `pnpm exec prisma migrate deploy`. Do not use db push, reset or seed to repair a populated production database.
+
+The named weekly-report schedule replaces the legacy cron and keeps its authenticated GET route. It runs Mondays at 06:00 UTC (09:00 Türkiye time). Set CRON_SECRET in the Vercel project environment. Preview schedules start inactive; test against a separate database before enabling. Production Schedules are registered when the corresponding deployment becomes current. Check Observability → Schedules for next run and execution history.
 
 ## License
 
@@ -339,28 +413,3 @@ Ali Köroğlu
 - GitHub: https://github.com/alikorogluts
 - LinkedIn: https://linkedin.com/in/alikorogluts
 - Email: alikorogluts@gmail.com
-
-### GitHub project review and owner alerts
-
-Open **Projects → Import from GitHub** as an owner or admin. The page fetches up to 100 recently pushed public owner repositories and excludes archived projects, disabled repositories, forks and the profile repository. It requires no access token. Choose the existing CMS record manually for renamed projects. Review each value and the GitHub link, then confirm. A new record starts unpublished. Existing published projects change immediately on confirmation. The transaction checks the record version and writes the before/after values to the audit log. No background publication or removal occurs.
-
-Run `node scripts/prepare-env.mjs` to add missing settings to .env. For an existing split setup, `node scripts/prepare-env.mjs --merge-local` moves non-overlapping .env.local settings into .env and keeps a private backup outside the repository. Set PORTFOLIO_GITHUB_OWNER and NEXT_PUBLIC_SITE_URL in the server environment. To enable Resend, configure RESEND_API_KEY, OWNER_EMAIL_FROM (verified sender), OWNER_EMAIL_TO and OWNER_EMAIL_ENABLED=true. New contact messages and opted-in assistant leads send separate notifications. Password and account email changes also send alerts. Operational alerts for assistant failures, quota rejection, contact storage failures and GitHub lookup failures are deduplicated per event per UTC hour. Delivery is best effort. Check provider logs on failure. No external uptime monitoring is included.
-
-The assistant accepts reviewed model questions from lib/ai/approved-questions.ts only. Unknown input is handled locally. Requests for media and code do not invoke a model. Run pnpm assistant:policy:smoke after editing this catalog. Never seed an existing production CMS to refresh projects.
-
-### Assistant operations
-
-Apply migrations before switching traffic. Run `node scripts/prepare-env.mjs` from the repository root, verify the target database, then run `pnpm exec prisma migrate deploy` and `pnpm db:generate`. Copy the generated CRON_SECRET into the production environment. Do not commit server configuration.
-
-- The chat widget opens in English and automatically detects Turkish or English questions. Closing the widget clears private turns from browser memory while keeping regular conversation history. Reviewed follow-ups use the last applicable signed topic among four recent turns. Reset clears this context. The browser keeps chat text in memory only.
-- The database caches safe public answers for one hour per canonical question, public context, language, provider, model and settings revision. Hits still count against abuse limits. A miss reserves quota before calling Gemini.
-- Owners manage additional blocked phrases, request limits and encrypted replies at /admin/assistant/settings. Limits cannot exceed the environment ceiling for daily requests. Preserve the encryption key. Clearing replies restores server defaults. Contact forms use body limits, spam checks, hidden fields and per-network quotas. Outside Vercel, traffic shares one visitor bucket.
-- /admin/assistant shows the last complete UTC week. Vercel Schedules (weekly-report) calls /api/cron/weekly Mondays at 06:00 UTC with a bearer secret of at least 24 characters. It cleans expired data and emails totals when owner notifications are configured. Visitor counts approximate distinct weekly network addresses on Vercel with analytics enabled. Shared networks may undercount. Collaboration counts include only opted-in assistant leads with a matching topic.
-- /admin/projects/github offers a preview and restore for unchanged projects among the latest 30 versioned updates. New drafts, older unversioned imports and subsequent edits are excluded. This changes portfolio data only.
-
-
-### Database connectivity and Vercel Schedules
-
-Use the Supabase transaction pooler (port 6543) for DATABASE_URL and the session pooler (port 5432) for DIRECT_URL, both for the same project. Prisma CLI uses DIRECT_URL when set. The runtime continues using DATABASE_URL. Before deploying, run `node scripts/prepare-env.mjs` and check the warnings. Then run `pnpm exec prisma migrate status` and `pnpm exec prisma migrate deploy`. Do not use db push, reset or seed to repair a populated production database.
-
-The named weekly-report schedule replaces the legacy cron and keeps its authenticated GET route. It runs Mondays at 06:00 UTC (09:00 Türkiye time). Set CRON_SECRET in the Vercel project environment. Preview schedules start inactive; test against a separate database before enabling. Production Schedules are registered when the corresponding deployment becomes current. Check Observability → Schedules for next run and execution history.

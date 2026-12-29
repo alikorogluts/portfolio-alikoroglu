@@ -1,3 +1,5 @@
+import Image from "next/image";
+import {can} from "@/lib/admin-access";
 import { FileText, ImageIcon, Trash2 } from "lucide-react";
 
 import { requireAdmin } from "@/lib/auth";
@@ -28,15 +30,11 @@ function formatDate(date: Date) {
 }
 
 export default async function MediaPage({ searchParams }: MediaPageProps) {
-  await requireAdmin();
+  const user=await requireAdmin("media.upload");
   const { success, error } = await searchParams;
   const assets = await prisma.adminMediaAsset.findMany({
     orderBy: { createdAt: "desc" },
-    include: {
-      uploadedBy: {
-        select: { email: true },
-      },
-    },
+
   });
 
   return (
@@ -67,7 +65,7 @@ export default async function MediaPage({ searchParams }: MediaPageProps) {
               <div className="grid gap-5 lg:grid-cols-[160px_1fr_auto] lg:items-center">
                 <div className="flex aspect-video items-center justify-center overflow-hidden rounded-md border border-white/10 bg-black/30">
                   {asset.kind === "IMAGE" ? (
-                    <img src={asset.url} alt={asset.originalName} className="h-full w-full object-cover" />
+                    <Image unoptimized width={160} height={90} src={asset.url} alt={asset.originalName} className="h-full w-full object-cover" />
                   ) : (
                     <FileText className="h-10 w-10 text-white/35" />
                   )}
@@ -81,19 +79,19 @@ export default async function MediaPage({ searchParams }: MediaPageProps) {
                   </div>
                   <p className="mt-2 break-all text-sm text-white/50">{asset.url}</p>
                   <p className="mt-2 text-xs text-white/35">
-                    {asset.mimeType} · {formatBytes(asset.size)} · Uploaded {formatDate(asset.createdAt)} by {asset.uploadedBy.email}
+                    {asset.mimeType} · {formatBytes(asset.size)} · Uploaded {formatDate(asset.createdAt)}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap gap-2 lg:justify-end">
                   <CopyUrlButton url={asset.url} />
-                  <form action={deleteMedia}>
+                  {can(user.role,"content.delete")&&<form action={deleteMedia}>
                     <input type="hidden" name="id" value={asset.id} />
                     <ConfirmSubmitButton size="sm" confirmLabel="Delete media">
                       <Trash2 className="mr-2 h-4 w-4" />
                       Delete
                     </ConfirmSubmitButton>
-                  </form>
+                  </form>}
                 </div>
               </div>
             </SectionCard>

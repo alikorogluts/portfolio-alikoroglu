@@ -1,3 +1,4 @@
+import {can} from "@/lib/admin-access";
 import { Trash2 } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -15,7 +16,7 @@ type SkillsPageProps = {
 };
 
 export default async function SkillsPage({ searchParams }: SkillsPageProps) {
-  await requireAdmin();
+  const user=await requireAdmin("content.write");
   const { success, error } = await searchParams;
   const items = await prisma.portfolioSkillGroup.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }] });
 
@@ -32,12 +33,12 @@ export default async function SkillsPage({ searchParams }: SkillsPageProps) {
               <StatusBadge tone={item.isPublished ? "success" : "warning"}>{item.isPublished ? "Published" : "Draft"}</StatusBadge>
             </div>
             <SkillForm item={item} submitLabel="Save" />
-            <form action={deleteSkill} className="mt-3">
+            {can(user.role,"content.delete")&&<form action={deleteSkill} className="mt-3">
               <input type="hidden" name="id" value={item.id} />
               <ConfirmSubmitButton size="sm" confirmLabel="Delete skill group">
                 <Trash2 className="mr-2 h-4 w-4" /> Delete
               </ConfirmSubmitButton>
-            </form>
+            </form>}
           </SectionCard>
         ))}
       </div>

@@ -39,7 +39,7 @@ function getActionTone(action: AuditAction) {
 }
 
 export default async function AuditLogsPage({ searchParams }: AuditLogsPageProps) {
-  await requireAdmin();
+  await requireAdmin("audit.read");
   const { page: pageValue } = await searchParams;
   const page = Math.max(Number(pageValue ?? "1") || 1, 1);
   const [logs, totalCount] = await Promise.all([

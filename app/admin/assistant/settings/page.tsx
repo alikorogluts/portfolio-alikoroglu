@@ -11,8 +11,7 @@ import { z } from "zod";
 
 const path = "/admin/assistant/settings";
 async function owner() {
-  const user = await requireAdmin();
-  if (user.role !== "OWNER") redirect("/admin");
+  const user = await requireAdmin("assistant.configure");
   return user;
 }
 async function save(form: FormData) {

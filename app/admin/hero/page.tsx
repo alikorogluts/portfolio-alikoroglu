@@ -15,7 +15,7 @@ type AdminHeroPageProps = {
 };
 
 export default async function AdminHeroPage({ searchParams }: AdminHeroPageProps) {
-  await requireAdmin();
+  await requireAdmin("content.write");
   const { success, error } = await searchParams;
   const [hero, mediaAssets] = await Promise.all([
     prisma.portfolioHero.findFirst({ where: { isActive: true }, orderBy: { updatedAt: "desc" } }),

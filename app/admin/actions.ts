@@ -201,7 +201,7 @@ async function writeAuditLog({
 }
 
 export async function createProject(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("content.write");
   const parsed = parseFormOrRedirect(projectSchema, formData, "/admin/projects");
 
   const project = await prisma.portfolioProject.create({
@@ -241,7 +241,7 @@ export async function createProject(formData: FormData) {
 }
 
 export async function updateProject(projectId: string, formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("content.write");
   const parsed = parseFormOrRedirect(projectSchema, formData, "/admin/projects");
 
   const project = await prisma.portfolioProject.update({
@@ -282,7 +282,7 @@ export async function updateProject(projectId: string, formData: FormData) {
 }
 
 export async function deleteProject(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("content.delete");
   const projectId = parseIdOrRedirect(formData, "projectId", "/admin/projects", "Project");
   const project = await prisma.portfolioProject.delete({
     where: { id: projectId },
@@ -302,7 +302,7 @@ export async function deleteProject(formData: FormData) {
 }
 
 export async function markMessageRead(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("inbox.manage");
   const messageId = parseIdOrRedirect(formData, "messageId", "/admin/messages", "Message");
   const message = await prisma.contactMessage.update({
     where: { id: messageId },
@@ -325,7 +325,7 @@ export async function markMessageRead(formData: FormData) {
 }
 
 export async function markMessageUnread(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("inbox.manage");
   const messageId = parseIdOrRedirect(formData, "messageId", "/admin/messages", "Message");
   const message = await prisma.contactMessage.update({
     where: { id: messageId },
@@ -348,7 +348,7 @@ export async function markMessageUnread(formData: FormData) {
 }
 
 export async function archiveMessage(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("inbox.manage");
   const messageId = parseIdOrRedirect(formData, "messageId", "/admin/messages", "Message");
   const message = await prisma.contactMessage.update({
     where: { id: messageId },
@@ -370,7 +370,7 @@ export async function archiveMessage(formData: FormData) {
 }
 
 export async function deleteMessage(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("inbox.manage");
   const messageId = parseIdOrRedirect(formData, "messageId", "/admin/messages", "Message");
   const message = await prisma.contactMessage.delete({
     where: { id: messageId },
@@ -389,7 +389,7 @@ export async function deleteMessage(formData: FormData) {
 }
 
 export async function updateProfile(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("content.write");
   const parsed = parseFormOrRedirect(profileSchema, formData, "/admin/profile");
   const existing = await prisma.portfolioProfile.findFirst({ orderBy: { updatedAt: "desc" } });
 
@@ -439,7 +439,7 @@ export async function updateProfile(formData: FormData) {
 }
 
 export async function updateHero(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("content.write");
   const parsed = parseFormOrRedirect(heroSchema, formData, "/admin/hero");
   const existing = await prisma.portfolioHero.findFirst({ where: { isActive: true }, orderBy: { updatedAt: "desc" } });
   const data = {
@@ -475,7 +475,7 @@ export async function updateHero(formData: FormData) {
 }
 
 export async function saveExperience(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("content.write");
   const parsed = parseFormOrRedirect(experienceSchema, formData, "/admin/experience");
   const data = {
     title: parsed.title,
@@ -504,7 +504,7 @@ export async function saveExperience(formData: FormData) {
 }
 
 export async function deleteExperience(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("content.delete");
   const id = parseIdOrRedirect(formData, "id", "/admin/experience", "Experience");
   const item = await prisma.portfolioExperience.delete({ where: { id } });
   await writeAuditLog({ userId: user.id, action: AuditAction.EXPERIENCE_DELETED, entityType: "PortfolioExperience", entityId: item.id, summary: `Experience deleted: ${item.title}` });
@@ -514,7 +514,7 @@ export async function deleteExperience(formData: FormData) {
 }
 
 export async function saveSkill(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("content.write");
   const parsed = parseFormOrRedirect(skillSchema, formData, "/admin/skills");
   const data = {
     name: parsed.name,
@@ -533,7 +533,7 @@ export async function saveSkill(formData: FormData) {
 }
 
 export async function deleteSkill(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("content.delete");
   const id = parseIdOrRedirect(formData, "id", "/admin/skills", "Skill group");
   const item = await prisma.portfolioSkillGroup.delete({ where: { id } });
   await writeAuditLog({ userId: user.id, action: AuditAction.SKILL_DELETED, entityType: "PortfolioSkillGroup", entityId: item.id, summary: `Skill group deleted: ${item.name}` });
@@ -543,7 +543,7 @@ export async function deleteSkill(formData: FormData) {
 }
 
 export async function saveHighlight(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("content.write");
   const parsed = parseFormOrRedirect(highlightSchema, formData, "/admin/highlights");
   const metric = parsed.metricValue || parsed.metricLabel ? { value: parsed.metricValue ?? "", label: parsed.metricLabel ?? "" } : undefined;
   const data = {
@@ -567,7 +567,7 @@ export async function saveHighlight(formData: FormData) {
 }
 
 export async function deleteHighlight(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("content.delete");
   const id = parseIdOrRedirect(formData, "id", "/admin/highlights", "Highlight");
   const item = await prisma.portfolioHighlight.delete({ where: { id } });
   await writeAuditLog({ userId: user.id, action: AuditAction.HIGHLIGHT_DELETED, entityType: "PortfolioHighlight", entityId: item.id, summary: `Highlight deleted: ${item.label}` });
@@ -577,7 +577,7 @@ export async function deleteHighlight(formData: FormData) {
 }
 
 export async function updateSettings(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireAdmin("site.manage");
   const parsed = parseFormOrRedirect(settingsSchema, formData, "/admin/settings");
   const existing = await prisma.siteSettings.findFirst({ orderBy: { updatedAt: "desc" } });
   const data = {
@@ -619,7 +619,7 @@ export async function updateSettings(formData: FormData) {
 }
 
 export async function restoreMessage(formData:FormData){
-  const user=await requireAdmin();
+  const user=await requireAdmin("inbox.manage");
   const id=parseIdOrRedirect(formData,"messageId","/admin/messages","Message");
   await prisma.contactMessage.update({where:{id},data:{archivedAt:null}});
   await writeAuditLog({userId:user.id,action:AuditAction.UPDATE,entityType:"ContactMessage",entityId:id,summary:"Mesaj gelen kutusuna taşındı."});
