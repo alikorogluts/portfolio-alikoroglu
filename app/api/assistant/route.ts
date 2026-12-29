@@ -8,7 +8,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import {createHash} from "node:crypto";
 import {options,restricted,lookup,remember,readReplies} from "@/lib/ai/options";
 import { verifyEvidence } from "@/lib/ai/assistant-control";
-import { followUp, approvedQuestion, blockedMedia } from "@/lib/ai/approved-questions";
+import { publicQuestion } from "@/lib/ai/public-question";
+import { approvedQuestion, blockedMedia } from "@/lib/ai/approved-questions";
 import { getAssistantContext } from "@/lib/ai/assistant-context";
 import { formatAssistantRuntimeContext } from "@/lib/ai/assistant-context-format";
 import { generateGeminiAnswer, GeminiRequestError } from "@/lib/ai/gemini-provider";
@@ -47,7 +48,10 @@ export async function POST(request: NextRequest) {
     const settings = await getSiteSettings();
     if (settings.maintenanceMode) return jsonError("Asistan şu anda bakımda.",503);
     const used=await reserveQuota(request.headers,"request");
-    function respond(data: Record<string,unknown>, init?:ResponseInit){
+    async function respond(data: Record<string,unknown>, init?:ResponseInit){
+      if(!data.private && !data.source) {
+        await countMetric(data.alternatives?"redirect":"brief" in data?"sales":data.section?"navigation":"greeting");
+      }
       return NextResponse.json({source:"site",usage:{used,limit:40},...data},init);
     }
     const config=await options();
@@ -68,7 +72,7 @@ export async function POST(request: NextRequest) {
     const en=language==="en";
     const redirectText=en
       ? "I can help you explore Ali’s work or discuss a proposal. Would you like to see projects, review his skills or contact him?"
-      : "Bu konuda yardımcı olamıyorum. İsterseniz Ali’nin projelerini inceleyebilir, teknik deneyimini sorabilir veya bir iş teklifi iletebilirsiniz.";
+      : "Ali’nin hangi çalışmasıyla ilgileniyorsunuz? Projeleri birlikte inceleyebilir, deneyimini konuşabilir veya iş teklifinizi iletebiliriz.";
     const alternatives=()=>respond({answer:redirectText,alternatives:true,language});
     const refuse=en?"I can only discuss public portfolio information.":"Yalnızca herkese açık portfolyo bilgilerini paylaşabilirim.";
     if (blockedMedia.test(question)) return alternatives();
@@ -77,7 +81,7 @@ export async function POST(request: NextRequest) {
     const hello=welcome(question,!en,body.known===true);
     if(hello)return respond(hello);
     const section=sectionFor(question);
-    const firstName=!body.brief && !section && !opportunity(question) && !/istiyorum|yaptır|yaptir|ortaklı|i need|i want/i.test(question) && visitorName(question,body.asked===true);
+    const firstName=!/\b(?:staj\w*|biliyor|nedir|hangi|typescript|python|react|truvalens|docker|tecrube\w*|detay\w*|varmi|mezun|zir\w*|halkbank|teknofest)\b/.test(plain(question)) && !question.includes("?") && !body.brief && !section && !opportunity(question) && !/istiyorum|yaptır|yaptir|ortaklı|i need|i want/i.test(question) && visitorName(question,body.asked===true);
     if(firstName && !isBlockedQuestion(firstName))return respond({
       answer:en?"Lovely to meet you, "+firstName+"! Are you exploring Ali’s work or thinking about a project together?":
         "Tanıştığımıza memnun oldum, "+firstName+"! Ali’nin çalışmalarını mı merak ediyorsunuz, yoksa aklınızda birlikte çalışabileceğiniz bir proje mi var?",
@@ -103,19 +107,21 @@ export async function POST(request: NextRequest) {
       const evidence = createEvidence(session, {...assessQuestion(question),topic:"Hiring / collaboration"});
       return respond({...proposal, summary, evidence, language:proposal.brief?.language ?? language});
     }
-    const approved=followUp(question,history) || approvedQuestion(question);
-    const projectReply = !approved ? projectGuide(question, body.project, await getPortfolioProjects(), !en) : undefined;
-    if (projectReply) {
-      const {answer, project} = projectReply;
-      if (!isSafeOutput(answer) || restricted(config.rules,answer,project || "")) return respond({answer:refuse,alternatives:true});
-      const evidence = createEvidence(session, assessQuestion("project " + (project || "comparison")));
-      return respond({...projectReply,section:"projects",evidence});
+    const projects=await getPortfolioProjects();
+    const projectReply=projectGuide(question,body.project,projects,!en);
+    const intent=publicQuestion(question,projects,body.project,history.at(-1));
+    const project=intent?.project;
+    const approved=project ? intent.question : approvedQuestion(question) || intent?.question;
+    const navigation=/^(?:projeler|projeleri|projects|skills|experience|profil|profile|iletisim|contact|projeleri gor|yetenekler|deneyim)$/.test(plain(question));
+    if(projectReply && (!approved || /\b(github|demo|repo|link|denemek)\b/.test(plain(question)))){
+      if (!isSafeOutput(projectReply.answer) || restricted(config.rules,projectReply.answer)) return alternatives();
+      return respond({...projectReply,section:"projects",evidence:createEvidence(session,assessQuestion("project"),approved)});
     }
     if(restricted(config.rules,question,approved||""))return respond({answer:refuse,alternatives:true});
-    const assessment = assessQuestion(approved||question);
+    const assessment = assessQuestion(question);
     const evidence = createEvidence(session,assessment,approved);
-    const destination=sectionFor(approved||question) || section;
-    if(section && (!approved || /^(?:projeler|projeleri|projects|skills|experience|profil|profile)$/.test(plain(question)))){
+    const destination=project?"projects":section||(/staj deneyimi/.test(approved||"")?"experience":sectionFor(approved||question))||"profile";
+    if(section && (!approved || navigation)){
       const answer=await guide(section,!en);
       if(!isSafeOutput(answer)||restricted(config.rules,answer))return respond({answer:refuse,alternatives:true});
       return respond({answer,section,evidence});
@@ -125,18 +131,19 @@ export async function POST(request: NextRequest) {
     if (provider !== "gemini" && !(provider === "local" && process.env.NODE_ENV === "development")) return jsonError("Asistan yapılandırılmamış.",503);
     if (provider === "gemini" && !process.env.GEMINI_API_KEY?.trim()) {
       const target = destination || "projects";
-      const answer = await guide(target,!en);
+      await countMetric("unconfigured");
+      const answer = projectReply?.answer || await guide(target,!en);
       if (!isSafeOutput(answer) || restricted(config.rules,answer)) return respond({answer:refuse,alternatives:true});
-      return respond({answer,section:target,language,evidence,source:"guide"});
+      return respond({answer,section:target,project,language,evidence,source:"guide"});
     }
     const context = sanitizeContext(await getAssistantContext(approved));
     context.language=language;
     const runtimeContext = formatAssistantRuntimeContext(context).slice(0,MAX_CONTEXT_LENGTH);
-    const key=createHash("sha256").update(JSON.stringify(["language-v2",provider,process.env.GEMINI_MODEL,approved,context.language,runtimeContext,config.revision])).digest("hex");
+    const key=createHash("sha256").update(JSON.stringify(["intent-v3",provider,process.env.GEMINI_MODEL,approved,context.language,runtimeContext,config.revision])).digest("hex");
     const cached=await lookup(key);
     if(cached && isSafeOutput(cached) && !restricted(config.rules,cached)) {
       await countMetric("cache");
-      return respond({answer:cached,section:destination,language,evidence,source:"cache"});
+      return respond({answer:cached,section:destination,project,language,evidence,source:"cache"});
     }
     let result:{answer?:unknown;latencyMs?:number;tokens?:number};
     let modelUsage: number | undefined;
@@ -149,22 +156,29 @@ export async function POST(request: NextRequest) {
         if(result.tokens)await countMetric("tokens",result.tokens);
       } catch(error) {
         if(!(error instanceof RateLimitError || error instanceof GeminiRequestError)) throw error;
-        if(error instanceof GeminiRequestError)await countMetric("failed");
+        if(error instanceof GeminiRequestError){
+          await countMetric("failed");
+          if(error.status===429)await countMetric("provider-limit");
+        }else await countMetric(error.scope);
         const limit=error instanceof RateLimitError || error.status===429;
-        await notifyOwner(limit?"quota":"assistant");
+        const reason=error instanceof RateLimitError?error.scope:error.status===429?"provider":"error";
+        if(reason==="day"||reason==="provider"||reason==="error")await notifyOwner(limit?"quota":"assistant",undefined,
+          reason==="day"?"Sitenin günlük Gemini istek sınırına ulaşıldı.":reason==="provider"?"Google Gemini isteği kota veya hız sınırı nedeniyle reddetti (HTTP 429).":error.message);
         const target=destination || "projects";
-        const fallback=await guide(target,!en);
+        const fallback=projectReply?.answer || await guide(target,!en);
         if(!isSafeOutput(fallback)||restricted(config.rules,fallback))return alternatives();
-        return respond({answer:fallback,source:limit?"limit":"fallback",section:target,language,evidence});
+        return respond({answer:fallback,reason,source:limit?"limit":"fallback",section:target,project,language,evidence});
       }
     }
     const answer = typeof result.answer === "string" ? result.answer.trim() : "";
-    if (!isSafeOutput(answer)||restricted(config.rules,answer)) return respond({
-      source:provider,modelUsage,modelLimit:config.visitor,tokens:result.tokens,
-      answer:redirectText,alternatives:true,evidence
-    });
+    if (!isSafeOutput(answer)||restricted(config.rules,answer)) {
+      await countMetric("filtered");
+      const fallback=projectReply?.answer || await guide(destination,!en);
+      if(!isSafeOutput(fallback)||restricted(config.rules,fallback))return alternatives();
+      return respond({source:"filtered",answer:fallback,evidence,section:destination,project,language});
+    }
     await remember(key,answer).catch(()=>undefined);
-    return respond({answer,section:destination,language,latencyMs:result.latencyMs,evidence,source:provider,tokens:result.tokens,modelUsage,modelLimit:config.visitor});
+    return respond({answer,section:destination,project,language,latencyMs:result.latencyMs,evidence,source:provider,tokens:result.tokens,modelUsage,modelLimit:config.visitor});
   } catch (error) {
     if (error instanceof RateLimitError) return jsonError("Şu anki asistan kullanım sınırına ulaşıldı. Daha sonra tekrar dene veya iletişim formunu kullan.",429);
     await notifyOwner(error instanceof GeminiRequestError && error.status===429 ? "quota":"assistant");

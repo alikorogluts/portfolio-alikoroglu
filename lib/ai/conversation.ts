@@ -35,8 +35,9 @@ export function questionLanguage(question: string, previous?: Language): Languag
   if (/^(?:merhaba|gunaydin|iyi gunler|iyi aksamlar|nasilsin|sag ol|tesekkurler)$/.test(text)) return "tr";
   if (/\b(?:teklifi|teklifim|yapalim|almak|calisalim|istiyorum|istiyom|istiyoruz|yaptir\w*|calismak|aliyle|varmi|neler|olur|evet|hayir|tamam|atla|is teklifi|butce|uzaktan|gorusmek|yardim|baska|yapmak|anlatir|teslim|pozisyon|ariyoruz|kafe|fiyat|isbirligi|is birligi|ortaklik|birlikte|is yapmak|yazilim|lazim|hafta)\b/.test(text)) return "tr";
   if (/^(?:who |what |how |which |can you |could you |i want |i need |we (?:want|need|are|have) |tell me |show me |my name is |i am |i'm )/.test(text)) return "en";
-  if (/\b(?:karsilastir|detaylandir|altyapisi|mimarisi|merhaba|selam|selamlar|sen|tanit|yapabilirsin|sagol|deneyimini|gosterir|anlatir|beni|deneyimleri|iletisime|calisti|calistigi|yetenekleri|projelerine|kimsin|kendini|adim|benim|tesekkurler|projelerini|becerileri|nerede|nasilsin|tesekkur|gunaydin|iletisim|ne|hangi|nasil|kim|kimdir|ben|kod|ver|goster|paylas|proje(?:ler|leri)?|bilgi|teklif|sifre|seni|yaz|lutfen|peki|nedir|anlat|devam|teknoloji(?:ler|leri)?|kullaniyor|deneyim|yetenek|calisiyor)\b/i.test(text)) return "tr";
+  if (/\b(?:staj\w*|yapti|yaptigi|okudu|mezun|calismis|biliyor|kullanmis|var|mi|mu|tecrube\w*|hakkinda|karsilastir|detaylandir|altyapisi|mimarisi|merhaba|selam|selamlar|sen|tanit|yapabilirsin|sagol|deneyimini|gosterir|anlatir|beni|deneyimleri|iletisime|calisti|calistigi|yetenekleri|projelerine|kimsin|kendini|adim|benim|tesekkurler|projelerini|becerileri|nerede|nasilsin|tesekkur|gunaydin|iletisim|ne|hangi|nasil|kim|kimdir|ben|kod|ver|goster|paylas|proje(?:ler|leri)?|bilgi|teklif|sifre|seni|yaz|lutfen|peki|nedir|anlat|devam|teknoloji(?:ler|leri)?|kullaniyor|deneyim|yetenek|calisiyor)\b/i.test(text)) return "tr";
   if (/\b(?:hiring|job offer|join our team|looking for|i would like|interested in|job opening)\b/.test(text)) return "en";
+  if (/[çğıöşü]/i.test(question)) return "tr";
   if (previous) return previous;
   return /[çğıöşü]/i.test(question) ? "tr" : "en";
 }

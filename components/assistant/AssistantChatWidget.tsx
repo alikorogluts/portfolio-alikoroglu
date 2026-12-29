@@ -188,6 +188,7 @@ export function AssistantChatWidget() {
       answer.tr = tr;
       if (!answer.private) {
         answer.source=data.source;
+        answer.reason=data.reason;
         answer.alternatives=data.alternatives;
         answer.tokens=data.tokens;
         answer.modelUsage=data.modelUsage;

@@ -15,7 +15,7 @@ export function spam(text:string){
   return (text.match(/https?:\/\/|www\./gi)?.length??0)>2 || /(.)\1{15,}/u.test(text);
 }
 export class RateLimitError extends Error {
-  constructor() { super("Assistant quota reached"); }
+  constructor(readonly scope: "minute"|"visitor"|"day"|"other"="other") { super("Assistant quota reached"); }
 }
 
 function secret() {
@@ -66,7 +66,7 @@ export async function reserveQuota(headers: Headers, kind: "request" | "gemini" 
         ON CONFLICT ("key") DO UPDATE SET "count" = "AssistantRateBucket"."count" + 1, "updatedAt" = NOW()
         WHERE "AssistantRateBucket"."count" < ${limit}
         RETURNING "count"`;
-      if (rows.length !== 1) throw new RateLimitError();
+      if (rows.length !== 1) throw new RateLimitError(kind==="gemini" ? key.startsWith("gemini:minute:")?"minute":key.startsWith("gemini:visitor:")?"visitor":"day" : "other");
       if (key.startsWith("request:day:") || key.startsWith("gemini:visitor:")) visitorUsage = rows[0].count;
     }
     return visitorUsage;

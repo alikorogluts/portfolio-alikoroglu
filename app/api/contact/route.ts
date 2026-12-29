@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    await notifyOwner("contact",saved.id);
+    await notifyOwner("contact",saved.id,"",parsed.data);
     return NextResponse.json({ success: true, message: "Message sent successfully." });
   } catch (error) {
     if(error instanceof RateLimitError)return NextResponse.json({success:false},{status:429});

@@ -7,6 +7,7 @@ export type AssistantChatMessage = {
   project?: string;
   note?: string;
   tr?: boolean;
+  reason?: string;
   source?: string;
   alternatives?: boolean;
   tokens?: number;

@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  getPortfolioExperience,
   getPortfolioProfile,
   getPortfolioProjects,
   getPortfolioSkills,
@@ -10,11 +11,12 @@ import {
 import { buildAssistantContext, type AssistantContext } from "./assistant-context-core";
 
 export async function getAssistantContext(question: string): Promise<AssistantContext> {
-  const [profile, projects, skillGroups, settings] = await Promise.all([
+  const [profile, projects, skillGroups, settings, experience] = await Promise.all([
     getPortfolioProfile(),
     getPortfolioProjects(),
     getPortfolioSkills(),
     getSiteSettings(),
+    getPortfolioExperience(),
   ]);
 
   return buildAssistantContext(question, {
@@ -25,7 +27,9 @@ export async function getAssistantContext(question: string): Promise<AssistantCo
       subtitle: profile.subtitle,
       summary: profile.summary,
       stackLine: profile.stackLine,
+      availability: profile.availability,
     },
+    experience: experience.map(({company,title,role,subtitle,dateRange,description})=>({company:company||title,role:role||subtitle,dateRange,description})),
     projects: projects.map((project) => ({
       name: project.name,
       slug: project.slug,

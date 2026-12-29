@@ -18,12 +18,14 @@ export type AssistantSkillGroupContext = {
 };
 
 export type AssistantContextInput = {
+  experience?: {company:string;role?:string|null;dateRange?:string|null;description?:string|null}[];
   profile: {
     name: string;
     role: string;
     subtitle: string | null;
     summary: string;
     stackLine: string | null;
+    availability?: string;
   };
   projects: Array<{
     name: string;
@@ -51,6 +53,7 @@ export type AssistantContext = {
   language: AssistantLanguage;
   normalizedQuestion: string;
   matchedEntities: string[];
+  experience?: AssistantContextInput["experience"];
   profile: AssistantContextInput["profile"];
   projects: AssistantProjectContext[];
   skillGroups: AssistantSkillGroupContext[];
@@ -163,15 +166,15 @@ export function buildAssistantContext(question: string, input: AssistantContextI
   const projects = input.projects
     .map((project) => ({
       project,
-      score: scoreProject(normalizedQuestion, createProjectSearchText(project), matchedEntityObjects),
+      score: (toSearchKey(question).includes(toSearchKey(project.name)) ? 200 : 0) + scoreProject(normalizedQuestion, createProjectSearchText(project), matchedEntityObjects),
     }))
     .filter(({ score }) => score > 0 || broadProjects)
     .sort((left, right) => right.score - left.score)
-    .slice(0, 3)
+    .slice(0, 6)
     .map(({ project }) => ({
       title: project.name,
       label: project.label,
-      description: project.description,
+      description: (project.description || project.spotlightDescription || "").slice(0,320),
       stack: project.stack,
       metric: project.metric,
     }));
@@ -199,6 +202,7 @@ export function buildAssistantContext(question: string, input: AssistantContextI
     normalizedQuestion,
     matchedEntities: matchedEntityObjects.map((entity) => entity.canonical),
     profile: input.profile,
+    experience: input.experience,
     projects,
     skillGroups,
     site: input.site,

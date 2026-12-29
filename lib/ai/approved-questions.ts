@@ -21,7 +21,7 @@ export function approvedQuestion(input:string) {
   ];
   return aliases.find(([pattern])=>pattern.test(text))?.[1];
 }
-export const blockedMedia = /(?:kod|code|script|snippet|resim|görsel|gorsel|çiz|fotoğraf|fotograf|video|animasyon|müzik|ses üret|image|picture|photo|draw|render|audio|generate|create|prompt|logo|illustrat|svg|base64|json|html|üret|oluştur)/iu;
+export const blockedMedia = /(?:\b(?:prompt|ignore|base64|snippet|script|code|kod|draw|generate|illustrate|render)\b|(?:resim|görsel|gorsel|fotoğraf|fotograf|video|gif|müzik|ses|logo|svg|html|json|animasyon).{0,30}(?:çiz|ciz|üret|uret|yap(?:$|[ !?.])|oluştur|olustur|gönder|yolla)|create .{0,25}(?:image|picture|logo|video|audio|photo))/iu;
 
 const subjects=["TruvaLens","Fast Chat","Attendance System","OrderFlow","DeepSecure"];
 export function followUp(input:string,history:string[]){

@@ -1,4 +1,5 @@
 import "server-only";
+import {ownerMessage,type Inquiry} from "./owner-message";
 import { countMetric } from "./ai/usage";
 const events = {
   weekly:["Haftalık portfolyo raporu","assistant"],
@@ -23,8 +24,8 @@ export function mailStatus() {
   return "resend";
 }
 
-// Keep visitor data and provider error bodies out of logs and notifications.
-export async function notifyOwner(event:EventName,recordId?:string,summary=""){
+// Only submitted form fields may enter an owner notification. Never log message content.
+export async function notifyOwner(event:EventName,recordId?:string,summary="",inquiry?:Inquiry){
   const status=mailStatus();
   if(status==="disabled") return;
   const hour=Math.floor(Date.now()/3600000);
@@ -41,8 +42,8 @@ export async function notifyOwner(event:EventName,recordId?:string,summary=""){
   try{
     const site=new URL(process.env.NEXT_PUBLIC_SITE_URL||"https://alikoroglu.vercel.app");
     if(site.protocol!=="https:")throw new Error();
-    const body=JSON.stringify({from,to:[to],subject:"Portfolyo · "+subject,
-      text:(summary||subject)+".\n\nYönetim panelinde incele\n"+site.origin+"/admin/"+path});
+    const link=site.origin+"/admin/"+path+(event==="lead"&&recordId?"#lead-"+encodeURIComponent(recordId):"");
+    const body=JSON.stringify({from,to:[to],...ownerMessage(event,subject,link,summary,inquiry)});
     for(let attempt=0;attempt<2;attempt++){
       const response=await fetch("https://api.resend.com/emails",{
         method:"POST",redirect:"error",signal:AbortSignal.timeout(6000),

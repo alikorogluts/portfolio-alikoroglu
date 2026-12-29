@@ -132,6 +132,9 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
                 {m.source && <p className="mt-1.5 text-[11px] leading-4 text-foreground/55">
                   {m.source==="gemini" ? "Gemini · "+m.modelUsage+"/"+m.modelLimit+(m.tr?" günlük sorgu":" daily calls")+(m.tokens?" · "+m.tokens+" token":"")
                   : m.source==="cache" ? (m.tr?"Önbellek · Yeni sorgu yok":"Cache · No new call")
+                  : m.source==="filtered" ? (m.tr?"Gemini yanıtı filtrelendi · Site bilgisi":"Gemini response filtered · Site data")
+                  : m.source==="limit" && m.reason==="minute" ? (m.tr?"Dakikalık sınır · Bir dakika sonra tekrar deneyin":"Minute limit · Try again in a minute")
+                  : m.source==="limit" && m.reason==="visitor" ? (m.tr?"Ağınızın günlük sorgu sınırı · Site bilgisi":"Daily network limit · Site data")
                   : m.source==="limit" ? (m.tr?"Gemini sınırına ulaşıldı · Site bilgisi":"Gemini limit · Site data")
                   : m.source==="fallback" ? (m.tr?"Gemini yanıt vermedi · Site bilgisi":"Gemini unavailable · Site data")
                   : m.source==="local" ? (m.tr?"Yerel model":"Local model")
@@ -188,7 +191,7 @@ export function AssistantChatPanel({ inputRef, ...p }: Props) {
             </label>
             <label className="flex items-start gap-3 text-xs leading-5 text-foreground/70">
               <input type="checkbox" name="consent" required className={`mt-1 size-4 shrink-0 accent-white ${outline}`}/>
-              <span>{p.turkish ? "Adımı, e-postamı, notumu, sohbet konusu ve üslup etiketlerini Ali ile paylaşmayı onaylıyorum. Sohbetin tamamı kaydedilmez." : "I agree to share my name, email, note and conversation topic and tone labels with Ali. The full chat is never stored."}</span>
+              <span>{p.turkish ? "Adımın, e-posta adresimin ve notumun Ali’ye e-postayla iletilmesini ve konu ile üslup etiketleriyle birlikte paneline kaydedilmesini onaylıyorum. Sohbetin tamamı kaydedilmez." : "I agree to email my name, address and note to Ali and save them with topic and tone labels in his dashboard. The full chat is never stored."}</span>
             </label>
             {p.leadError && <p role="alert" className="text-xs leading-5 text-foreground/75">{p.leadError}</p>}
             <button type="submit" disabled={p.isSaving || p.isLoading} className={`w-full ${primaryButton}`}>

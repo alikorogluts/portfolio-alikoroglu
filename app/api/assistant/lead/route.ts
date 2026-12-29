@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
         VALUES (${leadId},${session},${name},${email},${note},ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(topics)}::jsonb)),${tone},${claims.length},NOW(),NOW())
         ON CONFLICT ("sessionKey") DO NOTHING`;
     });
-    if(inserted) await notifyOwner("lead",leadId);
+    if(inserted) await notifyOwner("lead",leadId,"",{name,email,message:note,job:topics.includes("Hiring / collaboration")});
     return NextResponse.json({success:true,message:"İletişim talebin Ali'ye iletildi."});
   } catch(error) {
     if (error instanceof RateLimitError) return errorResponse();

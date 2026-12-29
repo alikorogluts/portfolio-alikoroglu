@@ -6,6 +6,7 @@ export function formatAssistantRuntimeContext(context: AssistantContext): string
     normalizedQuestion: context.normalizedQuestion,
     matchedEntities: context.matchedEntities,
     profile: context.profile,
+    experience: context.experience?.slice(0,5),
     projects: context.projects,
     skillGroups: context.skillGroups,
     site: context.site,
@@ -18,7 +19,7 @@ export function formatAssistantRuntimeContext(context: AssistantContext): string
     "Sadece burada bulunan güncel proje, teknoloji, CMS veya iletişim akışı iddialarını kullan.",
     "Eksik bilgileri uydurma.",
     "Credential, kişisel veri veya private bilgileri asla üretme.",
-    JSON.stringify(facts, null, 2),
+    JSON.stringify(facts),
     "[/RUNTIME_PORTFOLIO_FACTS]",
   ].join("\n");
 }

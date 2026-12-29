@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { pacificDay } from "./assistant-control";
 
-type Metric = "cache" | "success" | "tokens" | "failed" | "mail-ok" | "mail-error" | "mail-config" | "mail-auth" | "mail-from" | "mail-limit";
+type Metric = "navigation" | "sales" | "redirect" | "greeting" | "unconfigured" | "minute" | "visitor" | "day" | "other" | "filtered" | "provider-limit" | "cache" | "success" | "tokens" | "failed" | "mail-ok" | "mail-error" | "mail-config" | "mail-auth" | "mail-from" | "mail-limit";
 export async function countMetric(name: Metric, n = 1) {
   if (!Number.isSafeInteger(n) || n < 1) return;
   try {

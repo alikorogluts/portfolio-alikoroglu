@@ -194,6 +194,7 @@ export function CtaSection({ profile: profileData, settings }: { profile: Profil
                       className={`min-h-36 ${inputClass("message")}`}
                     />
                     {fieldErrors.message ? <p className="text-xs text-red-300">{fieldErrors.message}</p> : null}
+                    <p className="text-xs text-foreground/60">Your message and contact details will be emailed to Ali so he can reply.</p>
                     <Button
                       type="submit"
                       disabled={formState === "submitting"}
