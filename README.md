@@ -145,6 +145,14 @@ Important Prisma models include:
 - `SiteSettings`
 - `ContactMessage`
 
+## Dashboard and assistant
+
+The admin area opens in English. Choose **Türkçe** on the login screen or dashboard header to switch all admin pages. A one-year preference cookie is scoped to `/admin`. Changing the language leaves published CMS content untouched. Public chat opens in English and follows the visitor’s language, including Turkish follow-ups.
+
+- **Assistant & leads** shows 7, 30 and 90-day charts for messages, Gemini request reservations, tokens reported by the provider, model errors and cache hits. Days follow Pacific time. Missing history shows as zero. Cleanup retains daily totals for 90 days and network rate-limit counters for seven days. Public reply payloads omit provider diagnostics, usage and quota counters.
+- **Activity log** lists admin sign-ins by account, Istanbul time and outcome, including two-factor challenges and failures. Only admins and owners can view these events. No visitor chat transcript is collected.
+- **Assistant settings → Edit built-in questions** lets owners find a question and create or reopen its exact-match override. Select an action, test the match and save. Remove the override and save to restore automatic routing. Saving checks the settings revision to prevent stale updates and invalidates prior cached replies.
+
 ## Admin access
 
 The dashboard adapts to the signed-in user. Editors and viewers see project counts and content shortcuts. Only administrators and owners receive contact data, lead summaries and security activity.

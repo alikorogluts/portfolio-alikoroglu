@@ -95,7 +95,7 @@ export function decodePolicy(raw: string): Policy {
 }
 export const encodePolicy = (policy: Policy) =>
   prefix + JSON.stringify(policySchema.parse(policy));
-function normalize(s: string) {
+export function normalize(s: string) {
   return plain(s)
     .replace(/[^\p{L}\p{N}+#]+/gu, " ")
     .trim();

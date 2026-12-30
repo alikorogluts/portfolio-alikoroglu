@@ -1,3 +1,4 @@
+import {adminTr} from "@/app/admin/locale";
 import { ShieldCheck } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -11,8 +12,8 @@ import { AdminFeedback, ConfirmSubmitButton, SubmitButton } from "../form-contro
 import { changeEmail, changePassword, logoutFromAllDevices, revokeOtherSessions } from "./actions";
 import { SecurityPanel } from "./security-panel";
 
-function formatDate(date: Date) {
-  return new Intl.DateTimeFormat("en-US", {
+function formatDate(date: Date,tr:boolean) {
+  return new Intl.DateTimeFormat(tr?"tr-TR":"en-US", {
     dateStyle: "short",
     timeStyle: "short",
   }).format(date);
@@ -23,6 +24,8 @@ type SecurityPageProps = {
 };
 
 export default async function SecurityPage({ searchParams }: SecurityPageProps) {
+ const tr=await adminTr();
+
   const user = await requireAdmin("account.self");
   const { success, error } = await searchParams;
   const [admin, sessions] = await Promise.all([
@@ -47,21 +50,21 @@ export default async function SecurityPage({ searchParams }: SecurityPageProps) 
   ]);
 
   return (
-    <AdminShell title="Security" description="Manage account credentials, 2FA, backup codes and active sessions.">
+    <AdminShell title={tr ? "Güvenlik" : "Security"} description={tr ? "Hesap bilgilerini, iki adımlı doğrulamayı, yedek kodları ve oturumları yönetin." : "Manage account credentials, 2FA, backup codes and active sessions."}>
       <AdminFeedback message={success} />
       <AdminFeedback message={error} type="error" />
 
       <div className="grid gap-5 xl:grid-cols-2">
         <SectionCard>
           <div className="mb-5">
-            <h2 className="text-lg font-medium">Change Password</h2>
+            <h2 className="text-lg font-medium">{tr ? "Parolayı değiştir" : "Change Password"}</h2>
             <p className="mt-2 text-sm leading-6 text-white/45">
-              Enter your current password before setting a new one. All sessions will be revoked after this change.
+              {tr ? "Yeni parola için mevcut parolayı girin. Değişiklikten sonra tüm oturumlar kapanır." : "Enter your current password before setting a new one. All sessions will be revoked after this change."}
             </p>
           </div>
           <form action={changePassword} className="grid gap-4">
             <div className="space-y-2">
-              <Label htmlFor="password-current" className="text-white/65">Current Password</Label>
+              <Label htmlFor="password-current" className="text-white/65">{tr ? "Mevcut parola" : "Current Password"}</Label>
               <Input
                 id="password-current"
                 name="currentPassword"
@@ -69,13 +72,13 @@ export default async function SecurityPage({ searchParams }: SecurityPageProps) 
                 autoComplete="current-password"
                 required
                 className="border-white/10 bg-black/30 text-white placeholder:text-white/28"
-                placeholder="Current password"
+                placeholder={tr ? "Mevcut parola" : "Current password"}
               />
-              <FieldDescription>Required to verify this account change.</FieldDescription>
+              <FieldDescription>{tr ? "Hesap değişikliğini doğrulamak için gerekli." : "Required to verify this account change."}</FieldDescription>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="new-password" className="text-white/65">New Password</Label>
+                <Label htmlFor="new-password" className="text-white/65">{tr ? "Yeni parola" : "New Password"}</Label>
                 <Input
                   id="new-password"
                   name="newPassword"
@@ -84,12 +87,12 @@ export default async function SecurityPage({ searchParams }: SecurityPageProps) 
                   minLength={12}
                   required
                   className="border-white/10 bg-black/30 text-white placeholder:text-white/28"
-                  placeholder="At least 12 characters"
+                  placeholder={tr ? "En az 12 karakter" : "At least 12 characters"}
                 />
-                <FieldDescription>Use a unique password with at least 12 characters.</FieldDescription>
+                <FieldDescription>{tr ? "En az 12 karakterlik benzersiz bir parola kullanın." : "Use a unique password with at least 12 characters."}</FieldDescription>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="confirm-password" className="text-white/65">Confirm New Password</Label>
+                <Label htmlFor="confirm-password" className="text-white/65">{tr ? "Yeni parolayı doğrula" : "Confirm New Password"}</Label>
                 <Input
                   id="confirm-password"
                   name="confirmPassword"
@@ -98,27 +101,27 @@ export default async function SecurityPage({ searchParams }: SecurityPageProps) 
                   minLength={12}
                   required
                   className="border-white/10 bg-black/30 text-white placeholder:text-white/28"
-                  placeholder="Repeat new password"
+                  placeholder={tr ? "Yeni parolayı tekrarlayın" : "Repeat new password"}
                 />
-                <FieldDescription>You will be sent back to login after saving.</FieldDescription>
+                <FieldDescription>{tr ? "Kaydettikten sonra giriş ekranına döneceksiniz." : "You will be sent back to login after saving."}</FieldDescription>
               </div>
             </div>
-            <SubmitButton pendingLabel="Changing password..." className="justify-self-end">
-              Change Password
+            <SubmitButton pendingLabel={tr ? "Parola değiştiriliyor…" : "Changing password..."} className="justify-self-end">
+              {tr ? "Parolayı değiştir" : "Change Password"}
             </SubmitButton>
           </form>
         </SectionCard>
 
         <SectionCard>
           <div className="mb-5">
-            <h2 className="text-lg font-medium">Change Email</h2>
+            <h2 className="text-lg font-medium">{tr ? "E-postayı değiştir" : "Change Email"}</h2>
             <p className="mt-2 text-sm leading-6 text-white/45">
-              Current admin email: <span className="text-white/75">{admin?.email ?? user.email}</span>
+              {tr ? "Mevcut yönetici e-postası" : "Current admin email:"} <span className="text-white/75">{admin?.email ?? user.email}</span>
             </p>
           </div>
           <form action={changeEmail} className="grid gap-4">
             <div className="space-y-2">
-              <Label htmlFor="email-current-password" className="text-white/65">Current Password</Label>
+              <Label htmlFor="email-current-password" className="text-white/65">{tr ? "Mevcut parola" : "Current Password"}</Label>
               <Input
                 id="email-current-password"
                 name="currentPassword"
@@ -126,12 +129,12 @@ export default async function SecurityPage({ searchParams }: SecurityPageProps) 
                 autoComplete="current-password"
                 required
                 className="border-white/10 bg-black/30 text-white placeholder:text-white/28"
-                placeholder="Current password"
+                placeholder={tr ? "Mevcut parola" : "Current password"}
               />
-              <FieldDescription>Required before changing the login email.</FieldDescription>
+              <FieldDescription>{tr ? "Giriş adresini değiştirmek için gerekli." : "Required before changing the login email."}</FieldDescription>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="new-email" className="text-white/65">New Email</Label>
+              <Label htmlFor="new-email" className="text-white/65">{tr ? "Yeni e-posta" : "New Email"}</Label>
               <Input
                 id="new-email"
                 name="newEmail"
@@ -141,15 +144,15 @@ export default async function SecurityPage({ searchParams }: SecurityPageProps) 
                 className="border-white/10 bg-black/30 text-white placeholder:text-white/28"
                 placeholder="admin@example.com"
               />
-              <FieldDescription>This becomes the email used for future admin login.</FieldDescription>
+              <FieldDescription>{tr ? "Sonraki girişlerde bu e-posta kullanılacak." : "This becomes the email used for future admin login."}</FieldDescription>
             </div>
             <ConfirmSubmitButton
-              title="Change admin email?"
-              description="Are you sure? Future admin login will use this new email address."
-              confirmLabel="Change email"
+              title={tr ? "Yönetici e-postası değişsin mi?" : "Change admin email?"}
+              description={tr ? "Yeni e-posta adresiyle giriş yapmanız gerekecek." : "Are you sure? Future admin login will use this new email address."}
+              confirmLabel={tr ? "E-postayı değiştir" : "Change email"}
               className="justify-self-end border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white"
             >
-              Change Email
+              {tr ? "E-postayı değiştir" : "Change Email"}
             </ConfirmSubmitButton>
           </form>
         </SectionCard>
@@ -162,31 +165,31 @@ export default async function SecurityPage({ searchParams }: SecurityPageProps) 
       <SectionCard className="mt-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <h2 className="text-lg font-medium">Active Sessions</h2>
+            <h2 className="text-lg font-medium">{tr ? "Aktif oturumlar" : "Active Sessions"}</h2>
             <p className="mt-2 text-sm text-white/45">
-              2FA enabled at: {admin?.twoFactorEnabledAt ? formatDate(admin.twoFactorEnabledAt) : "-"}
+              {tr ? "İki adımlı doğrulama başlangıcı" : "2FA enabled at:"} {admin?.twoFactorEnabledAt ? formatDate(admin.twoFactorEnabledAt,tr) : "-"}
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
             <form action={revokeOtherSessions}>
               <ConfirmSubmitButton
                 size="sm"
-                title="Are you sure?"
-                description="Are you sure? This will sign out all active sessions."
-                confirmLabel="Revoke sessions"
+                title={tr ? "Emin misiniz?" : "Are you sure?"}
+                description={tr ? "Tüm aktif oturumlar kapatılacak. Emin misiniz?" : "Are you sure? This will sign out all active sessions."}
+                confirmLabel={tr ? "Oturumları kapat" : "Revoke sessions"}
                 className="border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white"
               >
-                Revoke all sessions except this one
+                {tr ? "Diğer oturumları kapat" : "Revoke all sessions except this one"}
               </ConfirmSubmitButton>
             </form>
             <form action={logoutFromAllDevices}>
               <ConfirmSubmitButton
                 size="sm"
-                title="Are you sure?"
-                description="Are you sure? This will sign out all active sessions."
-                confirmLabel="Logout from all devices"
+                title={tr ? "Emin misiniz?" : "Are you sure?"}
+                description={tr ? "Tüm aktif oturumlar kapatılacak. Emin misiniz?" : "Are you sure? This will sign out all active sessions."}
+                confirmLabel={tr ? "Tüm cihazlardan çıkış yap" : "Logout from all devices"}
               >
-                Logout from all devices
+                {tr ? "Tüm cihazlardan çıkış yap" : "Logout from all devices"}
               </ConfirmSubmitButton>
             </form>
           </div>
@@ -194,17 +197,17 @@ export default async function SecurityPage({ searchParams }: SecurityPageProps) 
         <div className="mt-5 grid gap-3 lg:grid-cols-2">
           {sessions.map((session) => (
             <div key={session.id} className="rounded-md border border-white/10 bg-black/20 p-4 text-sm text-white/55">
-              <p className="text-white/75">IP: {session.ipAddress ?? "-"}</p>
-              <p className="mt-2">Created: {formatDate(session.createdAt)}</p>
-              <p className="mt-1">Expires: {formatDate(session.expiresAt)}</p>
-              <p className="mt-2 truncate text-xs text-white/35">User Agent: {session.userAgent ?? "-"}</p>
+              <p className="text-white/75">{tr ? "IP" : "IP:"} {session.ipAddress ?? "-"}</p>
+              <p className="mt-2">{tr ? "Oluşturulma" : "Created:"} {formatDate(session.createdAt,tr)}</p>
+              <p className="mt-1">{tr ? "Bitiş" : "Expires:"} {formatDate(session.expiresAt,tr)}</p>
+              <p className="mt-2 truncate text-xs text-white/35">{tr ? "Tarayıcı" : "User Agent:"} {session.userAgent ?? "-"}</p>
             </div>
           ))}
           {sessions.length === 0 ? (
             <div className="rounded-md border border-white/10 bg-black/20 p-5 text-sm text-white/45">
               <div className="flex items-center gap-3">
                 <ShieldCheck className="h-4 w-4 text-white/40" />
-                No active sessions found.
+                {tr ? "Aktif oturum bulunamadı." : "No active sessions found."}
               </div>
             </div>
           ) : null}

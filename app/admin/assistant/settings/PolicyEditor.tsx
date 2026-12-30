@@ -1,13 +1,16 @@
 "use client";
+import { useAdminTr } from "@/app/admin/language";
 import { useState } from "react";
 import { Plus, Trash2, FlaskConical } from "lucide-react";
 import {
   actions,
+  normalize,
   policySchema,
   routeQuestion,
   type Policy,
   type Rule,
 } from "@/lib/ai/routing";
+import { catalog, approvedQuestion } from "@/lib/ai/approved-questions";
 import { SubmitButton } from "../../form-controls";
 
 const input =
@@ -16,12 +19,6 @@ const box =
   "rounded-xl border border-white/10 bg-white/[.025] p-4 sm:p-5 space-y-4";
 const title = "font-medium text-base text-white";
 const hint = "text-sm leading-6 text-slate-400";
-const labels = {
-  ...actions,
-  auto: "Otomatik değerlendirme",
-  protected: "Gizlilik veya güvenlik denetimi",
-  media: "Medya filtresi",
-};
 export function PolicyEditor({
   initial,
   children,
@@ -29,6 +26,23 @@ export function PolicyEditor({
   initial: Policy;
   children: React.ReactNode;
 }) {
+  const tr = useAdminTr();
+
+  const labels = {
+    ...(tr
+      ? actions
+      : {
+          gemini: "Ask Gemini",
+          offer: "Start a proposal",
+          reply: "Reply directly",
+          block: "Block topic",
+        }),
+    auto: tr ? "Otomatik değerlendirme" : "Automatic routing",
+    protected: tr
+      ? "Gizlilik veya güvenlik denetimi"
+      : "Privacy or security check",
+    media: tr ? "Medya filtresi" : "Media filter",
+  };
   const [p, set] = useState(initial);
   const [sample, test] = useState("");
   const patch = (changes: Partial<Policy>) => set({ ...p, ...changes });
@@ -36,16 +50,33 @@ export function PolicyEditor({
     patch({
       routes: p.routes.map((r, j) => (j === i ? { ...r, ...change } : r)),
     });
+  const [search, filter] = useState("");
+  function editQuestion(q: string, index: number) {
+    const target = index < 0 ? p.routes.length : index;
+    if (index < 0)
+      patch({
+        routes: [
+          ...p.routes,
+          { trigger: q, match: "exact", action: "gemini", value: q },
+        ],
+      });
+    test(q);
+    requestAnimationFrame(
+      () => document.getElementById("rule-" + target)?.focus(),
+    );
+  }
   const valid = policySchema.safeParse(p);
   const preview = valid.success ? routeQuestion(valid.data, sample) : null;
   return (
     <>
       <input name="policy" type="hidden" value={JSON.stringify(p)} />
       <section className={box}>
-        <h2 className={title}>Yanıt tercihleri</h2>
+        <h2 className={title}>
+          {tr ? "Yanıt tercihleri" : "Response preferences"}
+        </h2>
         <div className="grid gap-4 md:grid-cols-3">
           <label>
-            Kaynak
+            {tr ? "Kaynak" : "Source"}
             <select
               className={input}
               value={p.mode}
@@ -53,12 +84,14 @@ export function PolicyEditor({
                 patch({ mode: e.target.value as Policy["mode"] })
               }
             >
-              <option value="auto">Gemini ve site</option>
-              <option value="site">Yalnızca site</option>
+              <option value="auto">
+                {tr ? "Gemini ve site" : "Gemini and site"}
+              </option>
+              <option value="site">{tr ? "Yalnızca site" : "Site only"}</option>
             </select>
           </label>
           <label>
-            Anlatım
+            {tr ? "Anlatım" : "Style"}
             <select
               className={input}
               value={p.style}
@@ -66,13 +99,13 @@ export function PolicyEditor({
                 patch({ style: e.target.value as Policy["style"] })
               }
             >
-              <option value="normal">Dengeli</option>
-              <option value="brief">Kısa</option>
-              <option value="technical">Teknik</option>
+              <option value="normal">{tr ? "Dengeli" : "Balanced"}</option>
+              <option value="brief">{tr ? "Kısa" : "Brief"}</option>
+              <option value="technical">{tr ? "Teknik" : "Technical"}</option>
             </select>
           </label>
           <label>
-            Önbellek (dakika)
+            {tr ? "Önbellek (dakika)" : "Cache duration (minutes)"}
             <input
               className={input}
               type="number"
@@ -85,8 +118,9 @@ export function PolicyEditor({
           </label>
         </div>
         <p className={hint}>
-          Önbelleği kapatmak için 0 girin. Ayarları kaydettiğinizde eski
-          yanıtlar kullanılmaz.
+          {tr
+            ? "Önbelleği kapatmak için 0 girin. Ayarları kaydettiğinizde eski yanıtlar kullanılmaz."
+            : "Enter 0 to disable caching. Saving settings invalidates previous answers."}
         </p>
         <div className="flex flex-wrap gap-5">
           {(["sales", "media", "bubble"] as const).map((k) => (
@@ -98,17 +132,25 @@ export function PolicyEditor({
                 onChange={(e) => patch({ [k]: e.target.checked })}
               />
               {k === "sales"
-                ? "Teklifleri otomatik tanı"
+                ? tr
+                  ? "Teklifleri otomatik tanı"
+                  : "Detect proposals automatically"
                 : k === "bubble"
-                  ? "Açılış balonunu göster"
-                  : "Medya üretim isteklerini filtrele"}
+                  ? tr
+                    ? "Açılış balonunu göster"
+                    : "Show welcome bubble"
+                  : tr
+                    ? "Medya üretim isteklerini filtrele"
+                    : "Filter media generation requests"}
             </label>
           ))}
         </div>
       </section>
       <section className={box}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className={title}>Özel kurallar · {p.routes.length}/50</h2>
+          <h2 className={title}>
+            {tr ? "Özel kurallar ·" : "Custom rules ·"} {p.routes.length}/50
+          </h2>
           <button
             type="button"
             disabled={p.routes.length >= 50}
@@ -123,14 +165,68 @@ export function PolicyEditor({
             className="flex items-center gap-2 rounded-lg bg-teal-300/10 px-3 py-2 text-teal-200"
           >
             <Plus size={16} />
-            Kural ekle
+            {tr ? "Kural ekle" : "Add rule"}
           </button>
         </div>
         <p className={hint}>
-          Önce gizlilik ve engel listesi, ardından tam eşleşmeler, sonra sırayla
-          ifade kuralları uygulanır. Eşleşme yoksa otomatik akış devam eder.
-          Özel kurallar medya ve teklif tercihlerinden önce gelir.
+          {tr
+            ? "Önce gizlilik ve engel listesi, ardından tam eşleşmeler, sonra sırayla ifade kuralları uygulanır. Eşleşme yoksa otomatik akış devam eder. Özel kurallar medya ve teklif tercihlerinden önce gelir."
+            : "Privacy checks and blocked phrases take priority. Exact matches run before phrase rules in list order. Custom rules override media and proposal preferences. Otherwise, automatic routing applies."}
         </p>
+        <details className="rounded-lg border border-white/10 p-3">
+          <summary className="cursor-pointer font-medium text-teal-200">
+            {tr ? "Yerleşik soruları düzenle" : "Edit built-in questions"} ·{" "}
+            {catalog.length}
+          </summary>
+          <p className={hint}>
+            {tr
+              ? "Düzenle ile tam eşleşme ekleyin. Varsayılana dönmek için ilgili kuralı kaldırıp kaydedin."
+              : "Edit creates an exact match. Remove the override and save to restore the default."}
+          </p>
+          <input
+            type="search"
+            className={input}
+            placeholder={tr ? "Soru ara" : "Search questions"}
+            value={search}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.preventDefault();
+            }}
+            onChange={(e) => filter(e.target.value)}
+          />
+          <ul className="max-h-72 divide-y divide-white/10 overflow-y-auto">
+            {catalog
+              .filter((q) => normalize(q).includes(normalize(search)))
+              .map((q) => {
+                const index = p.routes.findIndex(
+                  (r) =>
+                    r.match === "exact" &&
+                    normalize(r.trigger) === normalize(q),
+                );
+                return (
+                  <li
+                    key={q}
+                    className="flex items-center justify-between gap-3 py-2"
+                  >
+                    <span>{q}</span>
+                    <button
+                      type="button"
+                      className="shrink-0 rounded-md bg-teal-200/10 px-3 py-2 text-teal-200 disabled:opacity-40"
+                      disabled={index < 0 && p.routes.length >= 50}
+                      onClick={() => editQuestion(q, index)}
+                    >
+                      {index < 0
+                        ? tr
+                          ? "Düzenle"
+                          : "Edit"
+                        : tr
+                          ? "Kuralı aç"
+                          : "Open rule"}
+                    </button>
+                  </li>
+                );
+              })}
+          </ul>
+        </details>
         {p.routes.map((r, i) => (
           <div
             key={i}
@@ -138,18 +234,21 @@ export function PolicyEditor({
           >
             <div className="grid items-end gap-3 md:grid-cols-[1fr_140px_190px_auto]">
               <label>
-                İfade
+                {tr ? "İfade" : "Phrase"}
                 <input
                   required
+                  id={"rule-" + i}
                   maxLength={100}
                   className={input}
-                  placeholder="Örn. ekibimize katıl"
+                  placeholder={
+                    tr ? "Örn. ekibimize katıl" : "e.g. join our team"
+                  }
                   value={r.trigger}
                   onChange={(e) => update(i, { trigger: e.target.value })}
                 />
               </label>
               <label>
-                Eşleşme
+                {tr ? "Eşleşme" : "Match type"}
                 <select
                   className={input}
                   value={r.match}
@@ -157,12 +256,16 @@ export function PolicyEditor({
                     update(i, { match: e.target.value as Rule["match"] })
                   }
                 >
-                  <option value="phrase">İçeriyorsa</option>
-                  <option value="exact">Tam eşleşme</option>
+                  <option value="phrase">
+                    {tr ? "İçeriyorsa" : "Contains phrase"}
+                  </option>
+                  <option value="exact">
+                    {tr ? "Tam eşleşme" : "Exact match"}
+                  </option>
                 </select>
               </label>
               <label>
-                İşlem
+                {tr ? "İşlem" : "Action"}
                 <select
                   className={input}
                   value={r.action}
@@ -173,9 +276,9 @@ export function PolicyEditor({
                     })
                   }
                 >
-                  {Object.entries(actions).map(([k, v]) => (
+                  {Object.keys(actions).map((k) => (
                     <option key={k} value={k}>
-                      {v}
+                      {labels[k as keyof typeof actions]}
                     </option>
                   ))}
                 </select>
@@ -183,7 +286,7 @@ export function PolicyEditor({
               <button
                 type="button"
                 className="rounded-lg p-3 text-rose-300 hover:bg-rose-400/10"
-                aria-label={"Kuralı kaldır " + (i + 1)}
+                aria-label={(tr ? "Kuralı kaldır" : "Remove rule") + (i + 1)}
                 onClick={() =>
                   patch({ routes: p.routes.filter((_, j) => i !== j) })
                 }
@@ -194,16 +297,24 @@ export function PolicyEditor({
             {(r.action === "gemini" || r.action === "reply") && (
               <label className="block">
                 {r.action === "gemini"
-                  ? "Gemini’ye iletilecek portfolyo sorusu"
-                  : "Ziyaretçiye gösterilecek yanıt"}
+                  ? tr
+                    ? "Gemini’ye iletilecek portfolyo sorusu"
+                    : "Public portfolio question for Gemini"
+                  : tr
+                    ? "Ziyaretçiye gösterilecek yanıt"
+                    : "Reply shown to the visitor"}
                 <textarea
                   className={input}
                   required
                   maxLength={r.action === "gemini" ? 180 : 500}
                   placeholder={
                     r.action === "gemini"
-                      ? "Ali’nin hangi projelerinde React kullanıldı?"
-                      : "Yanıtınızı yazın"
+                      ? tr
+                        ? "Ali’nin hangi projelerinde React kullanıldı?"
+                        : "Which projects did Ali build with React?"
+                      : tr
+                        ? "Yanıtınızı yazın"
+                        : "Enter your reply"
                   }
                   value={r.value}
                   onChange={(e) => update(i, { value: e.target.value })}
@@ -213,20 +324,20 @@ export function PolicyEditor({
           </div>
         ))}
         <label className="block">
-          Engellenen ifadeler
+          {tr ? "Engellenen ifadeler" : "Blocked phrases"}
           <textarea
             className={input}
             rows={3}
-            placeholder="Her satıra bir ifade"
+            placeholder={tr ? "Her satıra bir ifade" : "One phrase per line"}
             value={p.blocked}
             maxLength={2000}
             onChange={(e) => patch({ blocked: e.target.value })}
           />
         </label>
         <p className={hint}>
-          Engel listesi sorularda ve model yanıtlarında sözcük içinde de
-          eşleşir. Gemini’ye yalnızca tanımladığınız genel soru ve herkese açık
-          portfolyo bilgileri gönderilir.
+          {tr
+            ? "Engel listesi sorularda ve model yanıtlarında sözcük içinde de eşleşir. Gemini’ye yalnızca tanımladığınız genel soru ve herkese açık portfolyo bilgileri gönderilir."
+            : "Blocked terms also match parts of words in questions and answers. Gemini receives only the approved question and public portfolio facts."}
         </p>
         <div className="rounded-lg bg-teal-300/[.06] p-4">
           <label
@@ -234,12 +345,16 @@ export function PolicyEditor({
             htmlFor="probe"
           >
             <FlaskConical size={16} />
-            Kuralı dene
+            {tr ? "Kuralı dene" : "Test a rule"}
           </label>
           <input
             id="probe"
             className={input}
-            placeholder="Örnek bir ziyaretçi mesajı yazın"
+            placeholder={
+              tr
+                ? "Örnek bir ziyaretçi mesajı yazın"
+                : "Enter a sample visitor message"
+            }
             maxLength={400}
             value={sample}
             onKeyDown={(e) => {
@@ -250,22 +365,31 @@ export function PolicyEditor({
           <p className="mt-2 text-sm text-slate-300" aria-live="polite">
             {sample.trim() && preview
               ? (preview.action === "gemini" && p.mode === "site"
-                  ? "Site modu açık, Gemini çağrılmaz"
-                  : labels[preview.action]) +
+                  ? tr
+                    ? "Site modu açık, Gemini çağrılmaz"
+                    : "Site mode is on. Gemini will not be called."
+                  : preview.action === "auto" && approvedQuestion(sample)
+                    ? labels.auto + " · " + approvedQuestion(sample)
+                    : labels[preview.action]) +
                 ("trigger" in preview
                   ? " · " + preview.trigger + " " + preview.value
                   : "")
-              : "Yalnızca kural eşleşmesi denenir. Kota harcanmaz."}
+              : tr
+                ? "Yalnızca kural eşleşmesi denenir. Kota harcanmaz."
+                : "Preview checks rule matches without spending quota."}
           </p>
         </div>
       </section>
       <details className={box}>
         <summary className={title + " cursor-pointer"}>
-          Karşılama ve yönlendirme metinleri
+          {tr
+            ? "Karşılama ve yönlendirme metinleri"
+            : "Greetings and redirects"}
         </summary>
         <p className={hint}>
-          Selamlama ve konu dışı sorular için kullanılır. Boş alanlarda
-          varsayılan metin korunur.
+          {tr
+            ? "Selamlama ve konu dışı sorular için kullanılır. Boş alanlarda varsayılan metin korunur."
+            : "Customize greetings and replies to unrelated questions. Leave a field blank to keep the default."}
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           {(
@@ -280,11 +404,24 @@ export function PolicyEditor({
           ).map((k) => (
             <label key={k}>
               {k.startsWith("intro")
-                ? "Açılış balonu"
+                ? tr
+                  ? "Açılış balonu"
+                  : "Welcome bubble"
                 : k.startsWith("greeting")
-                  ? "Selamlama"
-                  : "Yönlendirme"}{" "}
-              · {k.endsWith("Tr") ? "Türkçe" : "İngilizce"}
+                  ? tr
+                    ? "Selamlama"
+                    : "Greeting"
+                  : tr
+                    ? "Yönlendirme"
+                    : "Redirect"}{" "}
+              ·{" "}
+              {k.endsWith("Tr")
+                ? tr
+                  ? "Türkçe"
+                  : "Turkish"
+                : tr
+                  ? "İngilizce"
+                  : "English"}
               <textarea
                 className={input}
                 rows={3}
@@ -300,24 +437,33 @@ export function PolicyEditor({
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#0b0e12] py-4">
         {valid.success ? (
           <p className={hint}>
-            Kaydedilen değişiklikler bir sonraki mesajda uygulanır.
+            {tr
+              ? "Kaydedilen değişiklikler bir sonraki mesajda uygulanır."
+              : "Saved changes apply to the next message."}
           </p>
         ) : (
           <p role="alert" className="text-amber-200">
             {valid.error.issues[0].path[0] === "routes"
-              ? "Kural " +
+              ? (tr ? "Kural " : "Rule ") +
                 (Number(valid.error.issues[0].path[1]) + 1) +
-                " için ifadeyi ve yanıtı kontrol edin."
+                (tr
+                  ? " için ifadeyi ve yanıtı kontrol edin."
+                  : " needs a valid phrase and reply.")
               : valid.error.issues[0].path.length
-                ? "Metin alanlarını ve önbellek süresini kontrol edin."
-                : "Aynı türde iki eşleşme var. Tekrarlanan kuralı kaldırın."}
+                ? tr
+                  ? "Metin alanlarını ve önbellek süresini kontrol edin."
+                  : "Check the text fields and cache duration."
+                : tr
+                  ? "Aynı türde iki eşleşme var. Tekrarlanan kuralı kaldırın."
+                  : "Two rules have the same match. Remove the duplicate."}
           </p>
         )}
-        {valid.success && (
-          <SubmitButton pendingLabel="Kaydediliyor…">
-            Ayarları kaydet
-          </SubmitButton>
-        )}
+        <SubmitButton
+          disabled={!valid.success}
+          pendingLabel={tr ? "Kaydediliyor…" : "Saving…"}
+        >
+          {tr ? "Ayarları kaydet" : "Save settings"}
+        </SubmitButton>
       </div>
     </>
   );

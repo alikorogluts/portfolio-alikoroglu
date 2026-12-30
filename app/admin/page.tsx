@@ -1,3 +1,4 @@
+import {adminTr} from "@/app/admin/locale";
 import { can, roleNames } from "@/lib/admin-access";
 import Link from "next/link";
 import {
@@ -22,6 +23,8 @@ export default async function Dashboard({
 }: {
   searchParams: Promise<{ access?: string }>;
 }) {
+ const tr=await adminTr();
+
   const user = await requireAdmin("account.self");
   const denied = (await searchParams).access === "denied";
   const allowed = can(user.role, "inbox.manage");
@@ -30,7 +33,7 @@ export default async function Dashboard({
       role="alert"
       className="mb-5 rounded-lg bg-amber-300/10 p-4 text-sm text-amber-200"
     >
-      Bu işlem için yetkiniz yok. Gerekirse site sahibiyle görüşün.
+      {tr ? "Bu işlem için yetkiniz yok. Gerekirse site sahibiyle görüşün." : "You do not have permission for this action. Contact the site owner if needed."}
     </p>
   ) : null;
   if (!allowed) {
@@ -41,30 +44,30 @@ export default async function Dashboard({
     const write = can(user.role, "content.write");
     return (
       <AdminShell
-        title="Genel bakış"
+        title={tr ? "Genel bakış" : "Overview"}
         description={
-          roleNames[user.role] +
+          (tr ? roleNames[user.role] : user.role) +
           " · " +
           (write
-            ? "İçerikleri düzenleyebilir ve yayımlayabilirsiniz. Silme işlemleri yöneticilere aittir."
-            : "Projeleri görüntüleyebilir ve kendi hesabınızı yönetebilirsiniz.")
+            ? (tr ? "İçerikleri düzenleyebilir ve yayımlayabilirsiniz. Silme işlemleri yöneticilere aittir." : "You can edit and publish content. Only administrators can delete records.")
+            : (tr ? "Projeleri görüntüleyebilir ve kendi hesabınızı yönetebilirsiniz." : "View projects and manage your account."))
         }
       >
         {notice}
         <div className="grid gap-4 sm:grid-cols-2">
           <Link href="/admin/projects?status=live">
             <StatCard
-              label="Yayındaki projeler"
+              label={tr ? "Yayındaki projeler" : "Published projects"}
               value={String(published)}
-              description="Yayını incele"
+              description={tr ? "Yayını incele" : "View published projects"}
               icon={FolderKanban}
             />
           </Link>
           <Link href="/admin/projects?status=draft">
             <StatCard
-              label="Taslaklar"
+              label={tr ? "Taslaklar" : "Drafts"}
               value={String(total - published)}
-              description="Taslakları incele"
+              description={tr ? "Taslakları incele" : "View drafts"}
               icon={FolderKanban}
             />
           </Link>
@@ -72,11 +75,11 @@ export default async function Dashboard({
         <div className="mt-6 flex flex-wrap gap-5 text-sm text-teal-200">
           {write && (
             <>
-              <Link href="/admin/projects/new">Proje ekle →</Link>
-              <Link href="/admin/media">Medya yükle →</Link>
+              <Link href="/admin/projects/new">{tr ? "Proje ekle →" : "Add project →"}</Link>
+              <Link href="/admin/media">{tr ? "Medya yükle →" : "Upload media →"}</Link>
             </>
           )}
-          <Link href="/admin/security">Hesap güvenliği →</Link>
+          <Link href="/admin/security">{tr ? "Hesap güvenliği →" : "Account security →"}</Link>
         </div>
       </AdminShell>
     );
@@ -136,39 +139,39 @@ export default async function Dashboard({
   const cards = [
     {
       href: "messages?status=unread",
-      label: "Okunmamış mesaj",
+      label: (tr ? "Okunmamış mesaj" : "Unread messages"),
       value: String(unread),
-      description: "Gelen kutusuna git",
+      description: (tr ? "Gelen kutusuna git" : "Open inbox"),
       icon: Mail,
     },
     ...(allowed
       ? [
           {
             href: "assistant",
-            label: "İş fırsatı",
+            label: (tr ? "İş fırsatı" : "Job opportunity"),
             value: assistant ? String(jobs) : "—",
             description: assistant
-              ? leads.length + " talep · Son 30 gün"
-              : "Veri alınamadı",
+              ? leads.length + " " + (tr ? "talep · Son 30 gün" : "requests · Last 30 days")
+              : (tr ? "Veri alınamadı" : "Data unavailable"),
             icon: BriefcaseBusiness,
           },
           {
             href: "assistant#usage",
-            label: "Gemini kullanımı",
+            label: (tr ? "Gemini kullanımı" : "Gemini usage"),
             value: config ? (stats.gemini || 0) + " / " + config.daily : "—",
             description:
               config?.policy.mode === "site"
-                ? "Site modu açık"
-                : "Bugün · " + (stats.tokens || 0) + " token",
+                ? (tr ? "Site modu açık" : "Site mode is on")
+                : (tr ? "Bugün ·" : "Today ·") + " " + (stats.tokens || 0) + " token",
             icon: Bot,
           },
         ]
       : []),
     {
       href: "projects",
-      label: "Yayındaki proje",
+      label: (tr ? "Yayındaki proje" : "Published projects"),
       value: String(published),
-      description: total - published + " taslak",
+      description: total - published + (tr?" taslak":" drafts"),
       icon: FolderKanban,
     },
   ];
@@ -176,21 +179,21 @@ export default async function Dashboard({
     ...messages.map((m) => ({
       ...m,
       href: "messages#msg-" + m.id,
-      kind: m.isRead ? "Mesaj" : "Yeni mesaj",
+      kind: m.isRead ? (tr ? "Mesaj" : "Messages") : (tr ? "Yeni mesaj" : "New message"),
     })),
     ...leads.slice(0, 6).map((l) => ({
       ...l,
       href: "assistant#lead-" + l.id,
-      kind: l.jobs ? "İş fırsatı" : "Talep",
-      subject: "Asistan üzerinden iletişim",
+      kind: l.jobs ? (tr ? "İş fırsatı" : "Job opportunity") : (tr ? "Talep" : "Request"),
+      subject: (tr ? "Asistan üzerinden iletişim" : "Contact through the assistant"),
     })),
   ]
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
     .slice(0, 6);
   return (
     <AdminShell
-      title="Genel bakış"
-      description="İletişim talepleri, yayın durumu ve bugün dikkat gerektiren işlemler."
+      title={tr ? "Genel bakış" : "Overview"}
+      description={tr ? "İletişim talepleri, yayın durumu ve bugün dikkat gerektiren işlemler." : "Contact requests, publishing status and items needing attention today."}
     >
       {notice}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -207,14 +210,14 @@ export default async function Dashboard({
       <div className="my-5 grid items-start gap-5 xl:grid-cols-[1.8fr_1fr]">
         <SectionCard>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-medium">Son talepler</h2>
+            <h2 className="font-medium">{tr ? "Son talepler" : "Recent requests"}</h2>
             <Link href="/admin/messages" className="text-sm text-teal-200">
-              Gelen kutusu →
+              {tr ? "Gelen kutusu →" : "Inbox →"}
             </Link>
           </div>
           {!feed.length && (
             <p className="py-8 text-sm text-slate-400">
-              Henüz iletişim talebi gelmedi.
+              {tr ? "Henüz iletişim talebi gelmedi." : "No contact requests yet."}
             </p>
           )}
           {feed.map((m) => (
@@ -232,7 +235,7 @@ export default async function Dashboard({
               <span className="text-right text-xs text-teal-200">
                 {m.kind}
                 <time className="mt-1 block text-slate-400">
-                  {m.createdAt.toLocaleString("tr-TR", {
+                  {m.createdAt.toLocaleString(tr?"tr-TR":"en-US", {
                     timeZone: "Europe/Istanbul",
                     day: "numeric",
                     month: "short",
@@ -247,17 +250,17 @@ export default async function Dashboard({
         </SectionCard>
         <div className="grid gap-4">
           <SectionCard>
-            <h2 className="mb-3 font-medium">Hızlı işlemler</h2>
+            <h2 className="mb-3 font-medium">{tr ? "Hızlı işlemler" : "Quick actions"}</h2>
             {[
-              ["projects/new", "Proje ekle"],
+              ["projects/new", (tr ? "Proje ekle" : "Add project")],
               ...(can(user.role, "assistant.configure")
-                ? [["assistant/settings", "Asistanı yapılandır"]]
+                ? [["assistant/settings", (tr ? "Asistanı yapılandır" : "Configure assistant")]]
                 : []),
               ...(can(user.role, "team.manage")
-                ? [["team", "Ekip ve yetkiler"]]
+                ? [["team", (tr ? "Ekip ve yetkiler" : "Team & permissions")]]
                 : []),
-              ["settings", "Site ayarları"],
-              ["audit-logs", "İşlem geçmişi"],
+              ["settings", (tr ? "Site ayarları" : "Site settings")],
+              ["audit-logs", (tr ? "İşlem geçmişi" : "Activity log")],
             ].map(([path, label]) => (
               <Link
                 key={path}
@@ -270,7 +273,7 @@ export default async function Dashboard({
             ))}
           </SectionCard>
           <SectionCard className="space-y-3 text-sm">
-            <h2 className="text-base font-medium">Sistem durumu</h2>
+            <h2 className="text-base font-medium">{tr ? "Sistem durumu" : "System status"}</h2>
             {allowed &&
               (!assistant ||
                 errors > 0 ||
@@ -282,20 +285,20 @@ export default async function Dashboard({
                   className="flex gap-2 text-amber-200"
                 >
                   <TriangleAlert size={18} />
-                  Asistan veya e-posta ayarlarını kontrol et
+                  {tr ? "Asistan veya e-posta ayarlarını kontrol et" : "Check assistant or mail settings"}
                 </Link>
               )}
             <Link href="/admin/security" className="block text-slate-300">
-              İki adımlı doğrulama ·{" "}
-              {account?.twoFactorEnabled ? "Açık" : "Kapalı"}
+              {tr ? "İki adımlı doğrulama ·" : "Two-factor authentication ·"}{" "}
+              {account?.twoFactorEnabled ? (tr ? "Açık" : "On") : (tr ? "Kapalı" : "Off")}
             </Link>
             <Link href="/admin/audit-logs" className="block text-slate-300">
-              Son 24 saatte {failed} başarısız giriş
+              {tr ? "Son 24 saatte" : "Last 24 hours ·"} {failed} {tr ? "başarısız giriş" : "failed sign-ins"}
             </Link>
             {account?.lastLoginAt && (
               <p className="text-xs text-slate-400">
-                Son giriş ·{" "}
-                {account.lastLoginAt.toLocaleString("tr-TR", {
+                {tr ? "Son giriş ·" : "Last sign-in ·"}{" "}
+                {account.lastLoginAt.toLocaleString(tr?"tr-TR":"en-US", {
                   timeZone: "Europe/Istanbul",
                 })}
               </p>

@@ -1,3 +1,4 @@
+import {adminTr} from "@/app/admin/locale";
 import { can } from "@/lib/admin-access";
 import Link from "next/link";
 import {
@@ -30,6 +31,8 @@ type AdminProjectsPageProps = {
 export default async function AdminProjectsPage({
   searchParams,
 }: AdminProjectsPageProps) {
+ const tr=await adminTr();
+
   const user = await requireAdmin("projects.read");
   const { success, error, q = "", status = "" } = await searchParams;
   const search = String(q).trim().slice(0, 120);
@@ -52,25 +55,25 @@ export default async function AdminProjectsPage({
 
   return (
     <AdminShell
-      title="Projeler"
+      title={tr ? "Projeler" : "Projects"}
       description={
         can(user.role, "content.write")
-          ? "Projeleri düzenleyin ve yayına alın. Asistan yayımlanan proje kartlarını kullanır."
-          : "Taslakları ve yayımlanan projeleri salt okunur olarak inceleyebilirsiniz."
+          ? (tr ? "Projeleri düzenleyin ve yayına alın. Asistan yayımlanan proje kartlarını kullanır." : "Edit and publish projects. The assistant uses published project cards.")
+          : (tr ? "Taslakları ve yayımlanan projeleri salt okunur olarak inceleyebilirsiniz." : "Review drafts and published projects in read-only mode.")
       }
     >
       <AdminFeedback message={success} />
       <AdminFeedback message={error} type="error" />
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-4 text-sm">
-          <span className="text-white/45">{projects.length} proje</span>
+          <span className="text-white/45">{projects.length} {tr?"proje":"projects"}</span>
           {can(user.role, "github.import") && (
             <Link
               href="/admin/projects/github"
               prefetch={false}
               className="text-emerald-200"
             >
-              GitHub’dan aktar
+              {tr ? "GitHub’dan aktar" : "Import from GitHub"}
             </Link>
           )}
         </div>
@@ -78,7 +81,7 @@ export default async function AdminProjectsPage({
           <Button asChild className="bg-white text-black hover:bg-white/85">
             <Link href="/admin/projects/new">
               <Plus className="mr-2 h-4 w-4" />
-              Yeni proje
+              {tr ? "Yeni proje" : "New project"}
             </Link>
           </Button>
         )}
@@ -86,41 +89,41 @@ export default async function AdminProjectsPage({
 
       <form className="mb-5 flex flex-wrap gap-3 text-sm">
         <input
-          aria-label="Proje ara"
+          aria-label={tr ? "Proje ara" : "Search projects"}
           name="q"
           maxLength={120}
           className="min-w-0 flex-1 basis-52 rounded-lg border border-white/15 bg-white/5 px-3 py-2.5"
           defaultValue={search}
-          placeholder="Proje adı veya teknoloji ara"
+          placeholder={tr ? "Proje adı veya teknoloji ara" : "Search by project name or technology"}
         />
         <select
-          aria-label="Yayın durumu"
+          aria-label={tr ? "Yayın durumu" : "Publication status"}
           name="status"
           defaultValue={status}
           className="rounded-lg border border-white/15 bg-[#171b22] px-3 py-2"
         >
-          <option value="">Tümü</option>
-          <option value="live">Yayında</option>
-          <option value="draft">Taslak</option>
+          <option value="">{tr ? "Tümü" : "All"}</option>
+          <option value="live">{tr ? "Yayında" : "Published"}</option>
+          <option value="draft">{tr ? "Taslak" : "Draft"}</option>
         </select>
-        <button className="rounded-lg bg-white/10 px-4 py-2">Filtrele</button>
+        <button className="rounded-lg bg-white/10 px-4 py-2">{tr ? "Filtrele" : "Filter"}</button>
         {(search || status) && (
           <Link className="p-2 text-teal-200" href="/admin/projects">
-            Temizle
+            {tr ? "Temizle" : "Clear"}
           </Link>
         )}
       </form>
       {projects.length === 0 ? (
         <EmptyState
           icon={FolderKanban}
-          title="Proje bulunamadı"
-          description="Filtreyi değiştirin veya yeni proje ekleyin."
+          title={tr ? "Proje bulunamadı" : "No projects found"}
+          description={tr ? "Filtreyi değiştirin veya yeni proje ekleyin." : "Change the filter or add a project."}
           action={
             can(user.role, "content.write") && (
               <Button asChild className="bg-white text-black hover:bg-white/85">
                 <Link href="/admin/projects/new">
                   <Plus className="mr-2 h-4 w-4" />
-                  Proje ekle
+                  {tr ? "Proje ekle" : "Add project"}
                 </Link>
               </Button>
             )
@@ -132,14 +135,14 @@ export default async function AdminProjectsPage({
             <table className="w-full text-left text-sm">
               <thead className="border-b border-white/10 bg-white/[0.04] text-white/45">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Başlık</th>
-                  <th className="px-4 py-3 font-medium">Teknolojiler</th>
-                  <th className="px-4 py-3 font-medium">Sıra</th>
-                  <th className="px-4 py-3 font-medium">Durum</th>
-                  <th className="px-4 py-3 font-medium">Bağlantılar</th>
+                  <th className="px-4 py-3 font-medium">{tr ? "Başlık" : "Title"}</th>
+                  <th className="px-4 py-3 font-medium">{tr ? "Teknolojiler" : "Technologies"}</th>
+                  <th className="px-4 py-3 font-medium">{tr ? "Sıra" : "Order"}</th>
+                  <th className="px-4 py-3 font-medium">{tr ? "Durum" : "Status"}</th>
+                  <th className="px-4 py-3 font-medium">{tr ? "Bağlantılar" : "Links"}</th>
                   {can(user.role, "content.write") && (
                     <th className="px-4 py-3 text-right font-medium">
-                      İşlemler
+                      {tr ? "İşlemler" : "Actions"}
                     </th>
                   )}
                 </tr>
@@ -166,10 +169,10 @@ export default async function AdminProjectsPage({
                       <StatusBadge
                         tone={project.isPublished ? "success" : "warning"}
                       >
-                        {project.isPublished ? "Yayında" : "Taslak"}
+                        {project.isPublished ? (tr ? "Yayında" : "Published") : (tr ? "Taslak" : "Draft")}
                       </StatusBadge>
                       {project.isFeatured ? (
-                        <StatusBadge tone="neutral">Featured</StatusBadge>
+                        <StatusBadge tone="neutral">{tr ? "Öne çıkan" : "Featured"}</StatusBadge>
                       ) : null}
                     </td>
                     <td className="px-4 py-4">
@@ -208,7 +211,7 @@ export default async function AdminProjectsPage({
                             >
                               <Link href={`/admin/projects/${project.id}/edit`}>
                                 <Pencil className="mr-2 h-4 w-4" />
-                                Düzenle
+                                {tr ? "Düzenle" : "Edit"}
                               </Link>
                             </Button>
                           )}
@@ -221,10 +224,10 @@ export default async function AdminProjectsPage({
                               />
                               <ConfirmSubmitButton
                                 size="sm"
-                                confirmLabel="Delete project"
+                                confirmLabel={tr ? "Projeyi sil" : "Delete project"}
                               >
                                 <Trash2 className="mr-2 h-4 w-4" />
-                                Sil
+                                {tr ? "Sil" : "Delete"}
                               </ConfirmSubmitButton>
                             </form>
                           )}
@@ -250,11 +253,11 @@ export default async function AdminProjectsPage({
                   <StatusBadge
                     tone={project.isPublished ? "success" : "warning"}
                   >
-                    {project.isPublished ? "Yayında" : "Taslak"}
+                    {project.isPublished ? (tr ? "Yayında" : "Published") : (tr ? "Taslak" : "Draft")}
                   </StatusBadge>
                 </div>
                 <p className="mt-4 text-sm text-white/45">
-                  {project.stack ?? "Teknoloji belirtilmemiş"}
+                  {project.stack ?? (tr ? "Teknoloji belirtilmemiş" : "Technology not specified")}
                 </p>
                 <div className="mt-5 flex flex-wrap gap-2">
                   {can(user.role, "content.write") && (
@@ -266,7 +269,7 @@ export default async function AdminProjectsPage({
                     >
                       <Link href={`/admin/projects/${project.id}/edit`}>
                         <Pencil className="mr-2 h-4 w-4" />
-                        Düzenle
+                        {tr ? "Düzenle" : "Edit"}
                       </Link>
                     </Button>
                   )}
@@ -279,10 +282,10 @@ export default async function AdminProjectsPage({
                       />
                       <ConfirmSubmitButton
                         size="sm"
-                        confirmLabel="Delete project"
+                        confirmLabel={tr ? "Projeyi sil" : "Delete project"}
                       >
                         <Trash2 className="mr-2 h-4 w-4" />
-                        Sil
+                        {tr ? "Sil" : "Delete"}
                       </ConfirmSubmitButton>
                     </form>
                   )}

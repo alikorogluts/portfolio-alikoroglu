@@ -1,4 +1,6 @@
 "use client";
+import { feedback } from "@/app/admin/feedback";
+import { useAdminTr } from "@/app/admin/language";
 
 import { useRef } from "react";
 import { useFormStatus } from "react-dom";
@@ -20,29 +22,38 @@ import { cn } from "@/lib/utils";
 
 export function SubmitButton({
   children,
-  pendingLabel = "Kaydediliyor…",
+  pendingLabel,
+  disabled,
   className,
   size,
 }: {
   children: React.ReactNode;
   pendingLabel?: string;
+  disabled?: boolean;
   className?: string;
   size?: React.ComponentProps<typeof Button>["size"];
 }) {
+  const tr = useAdminTr();
+
   const { pending } = useFormStatus();
 
   return (
-    <Button type="submit" size={size} disabled={pending} className={cn("bg-white text-black hover:bg-white/85", className)}>
-      {pending ? pendingLabel : children}
+    <Button
+      type="submit"
+      size={size}
+      disabled={pending || disabled}
+      className={cn("bg-white text-black hover:bg-white/85", className)}
+    >
+      {pending ? pendingLabel ?? (tr ? "Kaydediliyor…" : "Saving…") : children}
     </Button>
   );
 }
 
 export function ConfirmSubmitButton({
   children,
-  title = "Emin misiniz?",
-  description = "Bu işlem geri alınamaz.",
-  confirmLabel = "Sil",
+  title,
+  description,
+  confirmLabel,
   className,
   size,
 }: {
@@ -53,37 +64,57 @@ export function ConfirmSubmitButton({
   className?: string;
   size?: React.ComponentProps<typeof Button>["size"];
 }) {
+  const tr = useAdminTr();
+
   const { pending } = useFormStatus();
   const submitRef = useRef<HTMLButtonElement>(null);
 
   return (
     <AlertDialog>
-      <button ref={submitRef} type="submit" className="sr-only" tabIndex={-1} aria-hidden="true" />
+      <button
+        ref={submitRef}
+        type="submit"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+      />
       <AlertDialogTrigger asChild>
         <Button
           type="button"
           variant="outline"
           size={size}
           disabled={pending}
-          className={cn("border-red-400/20 bg-red-400/5 text-red-200 hover:bg-red-400/10 hover:text-red-100", className)}
+          className={cn(
+            "border-red-400/20 bg-red-400/5 text-red-200 hover:bg-red-400/10 hover:text-red-100",
+            className,
+          )}
         >
-          {pending ? "İşleniyor…" : children}
+          {pending ? (tr ? "İşleniyor…" : "Working…") : children}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent className="border-white/10 bg-[#070708] text-white">
         <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription className="text-white/50">{description}</AlertDialogDescription>
+          <AlertDialogTitle>
+            {title ?? (tr ? "Emin misiniz?" : "Are you sure?")}
+          </AlertDialogTitle>
+          <AlertDialogDescription className="text-white/50">
+            {description ??
+              (tr
+                ? "Bu işlem geri alınamaz."
+                : "This action cannot be undone.")}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white">
-            İptal
+            {tr ? "İptal" : "Cancel"}
           </AlertDialogCancel>
           <AlertDialogAction
             className="bg-red-500 text-white hover:bg-red-400"
-            onClick={() => submitRef.current?.form?.requestSubmit(submitRef.current)}
+            onClick={() =>
+              submitRef.current?.form?.requestSubmit(submitRef.current)
+            }
           >
-            {confirmLabel}
+            {confirmLabel ?? (tr ? "Sil" : "Delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -91,7 +122,14 @@ export function ConfirmSubmitButton({
   );
 }
 
-export function AdminFeedback({ message, type = "success" }: { message?: string; type?: "success" | "error" }) {
+export function AdminFeedback({
+  message,
+  type = "success",
+}: {
+  message?: string;
+  type?: "success" | "error";
+}) {
+  const tr = useAdminTr();
   if (!message) return null;
   const Icon = type === "success" ? CheckCircle2 : AlertCircle;
 
@@ -105,7 +143,7 @@ export function AdminFeedback({ message, type = "success" }: { message?: string;
       )}
     >
       <Icon className="h-4 w-4" />
-      {message}
+      {feedback(message, tr)}
     </div>
   );
 }

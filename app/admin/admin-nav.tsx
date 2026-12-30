@@ -1,4 +1,5 @@
 "use client";
+import { LanguageSwitch, useAdminTr } from "@/app/admin/language";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -25,42 +26,10 @@ import {
 } from "lucide-react";
 import { useState, useRef } from "react";
 import { LogoutButton } from "./logout-button";
-import {canOpen,roleNames} from "@/lib/admin-access";
-import type {AdminRole} from "@prisma/client";
+import { canOpen, roleNames } from "@/lib/admin-access";
+import type { AdminRole } from "@prisma/client";
 import { cn } from "@/lib/utils";
 
-const groups = [
-  [
-    "Çalışma alanı",
-    [
-      ["", "Genel bakış", Home],
-      ["messages", "Mesajlar", Mail],
-      ["assistant", "Asistan ve talepler", Bot],
-      ["assistant/settings", "Asistan ayarları", SlidersHorizontal],
-    ],
-  ],
-  [
-    "Portfolyo",
-    [
-      ["projects", "Projeler", FolderKanban],
-      ["profile", "Profil", UserRound],
-      ["hero", "Açılış bölümü", PanelTop],
-      ["experience", "Deneyim", BriefcaseBusiness],
-      ["skills", "Yetenekler", KeyRound],
-      ["highlights", "Öne çıkanlar", Sparkles],
-      ["media", "Medya", ImageIcon],
-    ],
-  ],
-  [
-    "Yönetim",
-    [
-      ["team","Ekip ve yetkiler",Users],
-      ["settings", "Site ayarları", Settings],
-      ["security", "Güvenlik", ShieldCheck],
-      ["audit-logs", "İşlem geçmişi", Activity],
-    ],
-  ],
-] as const;
 type Props = { email: string; role: AdminRole };
 function Links({
   role,
@@ -71,9 +40,47 @@ function Links({
   collapsed?: boolean;
   close?: () => void;
 }) {
+  const tr = useAdminTr();
+
+  const groups = [
+    [
+      tr ? "Çalışma alanı" : "Workspace",
+      [
+        ["", tr ? "Genel bakış" : "Overview", Home],
+        ["messages", tr ? "Mesajlar" : "Messages", Mail],
+        ["assistant", tr ? "Asistan ve talepler" : "Assistant & leads", Bot],
+        [
+          "assistant/settings",
+          tr ? "Asistan ayarları" : "Assistant settings",
+          SlidersHorizontal,
+        ],
+      ],
+    ],
+    [
+      tr ? "Portfolyo" : "Portfolio",
+      [
+        ["projects", tr ? "Projeler" : "Projects", FolderKanban],
+        ["profile", tr ? "Profil" : "Profile", UserRound],
+        ["hero", tr ? "Açılış bölümü" : "Hero", PanelTop],
+        ["experience", tr ? "Deneyim" : "Experience", BriefcaseBusiness],
+        ["skills", tr ? "Yetenekler" : "Skills", KeyRound],
+        ["highlights", tr ? "Öne çıkanlar" : "Highlights", Sparkles],
+        ["media", tr ? "Medya" : "Media", ImageIcon],
+      ],
+    ],
+    [
+      tr ? "Yönetim" : "Administration",
+      [
+        ["team", tr ? "Ekip ve yetkiler" : "Team & permissions", Users],
+        ["settings", tr ? "Site ayarları" : "Site settings", Settings],
+        ["security", tr ? "Güvenlik" : "Security", ShieldCheck],
+        ["audit-logs", tr ? "İşlem geçmişi" : "Activity log", Activity],
+      ],
+    ],
+  ] as const;
   const path = usePathname();
   return (
-    <nav aria-label="Yönetim">
+    <nav aria-label={tr ? "Yönetim" : "Administration"}>
       {groups.map(([label, items]) => (
         <div key={label} className="mb-5">
           {!collapsed && (
@@ -82,7 +89,7 @@ function Links({
             </p>
           )}
           {items.map(([id, name, Icon]) => {
-            if(!canOpen(role,id))return null;
+            if (!canOpen(role, id)) return null;
             const href = "/admin" + (id ? "/" + id : "");
             const active =
               path === href ||
@@ -112,6 +119,8 @@ function Links({
   );
 }
 export function AdminSidebar({ email, role }: Props) {
+  const tr = useAdminTr();
+
   const [small, toggle] = useState(false);
   const Icon = small ? PanelLeftOpen : PanelLeftClose;
   return (
@@ -134,7 +143,15 @@ export function AdminSidebar({ email, role }: Props) {
         <button
           className="rounded-md p-2 text-slate-400 hover:bg-white/10"
           onClick={() => toggle(!small)}
-          aria-label={small ? "Menüyü genişlet" : "Menüyü daralt"}
+          aria-label={
+            small
+              ? tr
+                ? "Menüyü genişlet"
+                : "Expand sidebar"
+              : tr
+                ? "Menüyü daralt"
+                : "Collapse sidebar"
+          }
         >
           <Icon size={18} />
         </button>
@@ -144,7 +161,9 @@ export function AdminSidebar({ email, role }: Props) {
       </div>
       <div className="border-t border-white/10 py-3">
         {!small && (
-          <p className="mb-3 truncate px-2 text-xs text-slate-400">{roleNames[role]} · {email}</p>
+          <p className="mb-3 truncate px-2 text-xs text-slate-400">
+            {tr ? roleNames[role] : role} · {email}
+          </p>
         )}
         <LogoutButton iconOnly={small} className="sm:w-full" />
       </div>
@@ -152,6 +171,8 @@ export function AdminSidebar({ email, role }: Props) {
   );
 }
 export function AdminHeader({ role, email }: Props) {
+  const tr = useAdminTr();
+
   const drawer = useRef<HTMLDialogElement>(null);
   return (
     <header className="border-b border-white/10 lg:ml-64 lg:peer-data-[small=true]:ml-20">
@@ -160,18 +181,19 @@ export function AdminHeader({ role, email }: Props) {
           <button
             className="p-2 lg:hidden"
             onClick={() => drawer.current?.showModal()}
-            aria-label="Menüyü aç"
+            aria-label={tr ? "Menüyü aç" : "Open menu"}
           >
             <Menu size={20} />
           </button>
-          Portfolyo yönetimi
+          {tr ? "Portfolyo yönetimi" : "Portfolio management"}
         </div>
+        <LanguageSwitch />
         <Link
           href="/"
           target="_blank"
           className="flex items-center gap-2 text-sm text-teal-200"
         >
-          Siteyi aç <ArrowUpRight size={16} />
+          {tr ? "Siteyi aç" : "View site"} <ArrowUpRight size={16} />
         </Link>
       </div>
       <dialog
@@ -181,7 +203,7 @@ export function AdminHeader({ role, email }: Props) {
         <div className="mb-5 flex items-center justify-between">
           Ali Köroğlu
           <button
-            aria-label="Menüyü kapat"
+            aria-label={tr ? "Menüyü kapat" : "Close menu"}
             className="p-2"
             onClick={() => drawer.current?.close()}
           >
@@ -189,7 +211,9 @@ export function AdminHeader({ role, email }: Props) {
           </button>
         </div>
         <Links role={role} close={() => drawer.current?.close()} />
-        <p className="mb-3 truncate text-sm text-slate-400">{roleNames[role]} · {email}</p>
+        <p className="mb-3 truncate text-sm text-slate-400">
+          {tr ? roleNames[role] : role} · {email}
+        </p>
         <LogoutButton />
       </dialog>
     </header>

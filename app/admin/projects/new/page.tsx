@@ -1,3 +1,4 @@
+import {adminTr} from "@/app/admin/locale";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -7,6 +8,8 @@ import { ProjectForm } from "../project-form";
 import type { MediaPickerAsset } from "../../media/media-picker";
 
 export default async function NewProjectPage() {
+ const tr=await adminTr();
+
   await requireAdmin("content.write");
   const mediaAssets = await prisma.adminMediaAsset.findMany({ where: { kind: "IMAGE" }, orderBy: { createdAt: "desc" } });
   const pickerAssets: MediaPickerAsset[] = mediaAssets.map((asset) => ({
@@ -20,8 +23,8 @@ export default async function NewProjectPage() {
   }));
 
   return (
-    <AdminShell title="New Project" description="Create a new portfolio project.">
-      <ProjectForm action={createProject} submitLabel="Create Project" mediaAssets={pickerAssets} />
+    <AdminShell title={tr ? "Yeni proje" : "New Project"} description={tr ? "Yeni portfolyo projesi oluşturun." : "Create a new portfolio project."}>
+      <ProjectForm action={createProject} submitLabel={tr ? "Proje oluştur" : "Create Project"} mediaAssets={pickerAssets} />
     </AdminShell>
   );
 }

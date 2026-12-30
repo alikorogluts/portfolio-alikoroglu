@@ -1,3 +1,4 @@
+import {adminTr} from "@/app/admin/locale";
 import type { PortfolioProject } from "@prisma/client";
 
 import { Input } from "@/components/ui/input";
@@ -15,66 +16,68 @@ type ProjectFormProps = {
   mediaAssets?: MediaPickerAsset[];
 };
 
-export function ProjectForm({ action, project, submitLabel, mediaAssets = [] }: ProjectFormProps) {
+export async function ProjectForm({ action, project, submitLabel, mediaAssets = [] }: ProjectFormProps) {
+ const tr=await adminTr();
+
   return (
     <form action={action} className="grid gap-5 rounded-lg border border-white/10 bg-white/[0.035] p-5 shadow-[0_18px_60px_rgba(0,0,0,0.24)] backdrop-blur-xl md:p-6">
       <div className="grid gap-5 md:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="title" className="text-white/65">
-            Title
+            {tr ? "Başlık" : "Title"}
           </Label>
           <Input id="title" name="title" defaultValue={project?.title} required placeholder="TruvaLens" className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
-          <FieldDescription>Public project name shown on cards and detail areas.</FieldDescription>
+          <FieldDescription>{tr ? "Kartlarda ve ayrıntılarda gösterilen ad." : "Public project name shown on cards and detail areas."}</FieldDescription>
         </div>
         <div className="space-y-2">
           <Label htmlFor="slug" className="text-white/65">
-            Slug
+            {tr ? "Kısa adres" : "Slug"}
           </Label>
           <Input id="slug" name="slug" defaultValue={project?.slug ?? ""} placeholder="truvalens" className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
-          <FieldDescription>URL-safe identifier. Use lowercase letters, numbers and hyphens.</FieldDescription>
+          <FieldDescription>{tr ? "Küçük harf, rakam ve kısa çizgi kullanın." : "URL-safe identifier. Use lowercase letters, numbers and hyphens."}</FieldDescription>
         </div>
         <div className="space-y-2">
           <Label htmlFor="label" className="text-white/65">
-            Label
+            {tr ? "Etiket" : "Label"}
           </Label>
-          <Input id="label" name="label" defaultValue={project?.label ?? ""} placeholder="Security Platform" className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
-          <FieldDescription>Short category label shown above or near the project title.</FieldDescription>
+          <Input id="label" name="label" defaultValue={project?.label ?? ""} placeholder={tr ? "Güvenlik platformu" : "Security Platform"} className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
+          <FieldDescription>{tr ? "Başlığın yanında görünen kısa kategori." : "Short category label shown above or near the project title."}</FieldDescription>
         </div>
       </div>
 
       <div className="space-y-2">
         <Label htmlFor="description" className="text-white/65">
-          Description
+          {tr ? "Açıklama" : "Description"}
         </Label>
         <Textarea
           id="description"
           name="description"
           defaultValue={project?.description}
           required
-          placeholder="Briefly describe the product, problem and outcome."
+          placeholder={tr ? "Ürünü, sorunu ve sonucu kısaca açıklayın." : "Briefly describe the product, problem and outcome."}
           className="min-h-32 border-white/10 bg-black/30 text-white placeholder:text-white/28"
         />
-        <FieldDescription>Main project summary used by public cards and fallback spotlight content.</FieldDescription>
+        <FieldDescription>{tr ? "Kartlarda ve öne çıkan proje alanında kullanılan özet." : "Main project summary used by public cards and fallback spotlight content."}</FieldDescription>
       </div>
 
       <div className="grid gap-5 md:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="stack" className="text-white/65">
-            Technologies
+            {tr ? "Teknolojiler" : "Technologies"}
           </Label>
           <Input id="stack" name="stack" defaultValue={project?.stack ?? ""} placeholder="Next.js, Prisma, PostgreSQL" className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
-          <FieldDescription>Comma separated stack labels shown with the project.</FieldDescription>
+          <FieldDescription>{tr ? "Teknolojileri virgülle ayırın." : "Comma separated stack labels shown with the project."}</FieldDescription>
         </div>
         <div className="space-y-2">
           <Label htmlFor="metric" className="text-white/65">
-            Metric
+            {tr ? "Metrik" : "Metric"}
           </Label>
-          <Input id="metric" name="metric" defaultValue={project?.metric ?? ""} placeholder="99.9% uptime" className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
-          <FieldDescription>Optional proof point or result shown on project surfaces.</FieldDescription>
+          <Input id="metric" name="metric" defaultValue={project?.metric ?? ""} placeholder={tr ? "%99,9 erişilebilirlik" : "99.9% uptime"} className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
+          <FieldDescription>{tr ? "İsteğe bağlı sonuç veya gösterge." : "Optional proof point or result shown on project surfaces."}</FieldDescription>
         </div>
         <div className="space-y-2">
           <Label htmlFor="sortOrder" className="text-white/65">
-            Sort Order
+            {tr ? "Sıralama" : "Sort Order"}
           </Label>
           <Input
             id="sortOrder"
@@ -83,88 +86,88 @@ export function ProjectForm({ action, project, submitLabel, mediaAssets = [] }: 
             defaultValue={project?.sortOrder ?? 0}
             className="border-white/10 bg-black/30 text-white placeholder:text-white/28"
           />
-          <FieldDescription>Lower numbers appear first.</FieldDescription>
+          <FieldDescription>{tr ? "Küçük sayılar önce gelir." : "Lower numbers appear first."}</FieldDescription>
         </div>
       </div>
 
       <div className="grid gap-5 md:grid-cols-3">
         <div className="space-y-2">
           <Label htmlFor="githubUrl" className="text-white/65">
-            GitHub Link
+            {tr ? "GitHub bağlantısı" : "GitHub Link"}
           </Label>
           <Input id="githubUrl" name="githubUrl" defaultValue={project?.githubUrl ?? ""} placeholder="https://github.com/username/repo" className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
-          <FieldDescription>Optional public source link. Use HTTPS URLs.</FieldDescription>
+          <FieldDescription>{tr ? "Herkese açık kaynak için HTTPS adresi kullanın." : "Optional public source link. Use HTTPS URLs."}</FieldDescription>
         </div>
         <div className="space-y-2">
           <Label htmlFor="demoUrl" className="text-white/65">
-            Demo Link
+            {tr ? "Demo bağlantısı" : "Demo Link"}
           </Label>
           <Input id="demoUrl" name="demoUrl" defaultValue={project?.demoUrl ?? ""} placeholder="https://example.com" className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
-          <FieldDescription>Optional live demo or case study link. Use HTTPS URLs.</FieldDescription>
+          <FieldDescription>{tr ? "Canlı demo veya proje incelemesi için HTTPS adresi kullanın." : "Optional live demo or case study link. Use HTTPS URLs."}</FieldDescription>
         </div>
         <MediaUrlInput
           assets={mediaAssets}
           name="coverImageUrl"
-          label="Cover Image"
+          label={tr ? "Kapak görseli" : "Cover Image"}
           defaultValue={project?.coverImageUrl ?? ""}
           accept="IMAGE"
           placeholder="/uploads/images/project-cover.webp"
-          description="Image shown in the project card and used as the visual fallback."
+          description={tr ? "Proje kartında gösterilir. Özel görsel yoksa burada seçilen görsel kullanılır." : "Image shown in the project card and used as the visual fallback."}
         />
       </div>
 
       <div className="rounded-lg border border-white/10 bg-black/20 p-4">
-        <h2 className="mb-4 text-sm font-medium text-white">Featured Spotlight Overrides</h2>
+        <h2 className="mb-4 text-sm font-medium text-white">{tr ? "Öne çıkan proje ayarları" : "Featured Spotlight Overrides"}</h2>
         <div className="grid gap-5 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="spotlightTitle" className="text-white/65">
-              Spotlight Title
+              {tr ? "Öne çıkan başlık" : "Spotlight Title"}
             </Label>
-            <Input id="spotlightTitle" name="spotlightTitle" defaultValue={project?.spotlightTitle ?? ""} placeholder="Production-ready security workflows" className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
-            <FieldDescription>Optional title used only in the featured spotlight section.</FieldDescription>
+            <Input id="spotlightTitle" name="spotlightTitle" defaultValue={project?.spotlightTitle ?? ""} placeholder={tr ? "Üretime hazır güvenlik süreçleri" : "Production-ready security workflows"} className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
+            <FieldDescription>{tr ? "Yalnızca öne çıkan proje bölümündeki başlık." : "Optional title used only in the featured spotlight section."}</FieldDescription>
           </div>
           <div className="space-y-2">
             <Label htmlFor="spotlightSubtitle" className="text-white/65">
-              Spotlight Subtitle
+              {tr ? "Öne çıkan alt başlık" : "Spotlight Subtitle"}
             </Label>
-            <Input id="spotlightSubtitle" name="spotlightSubtitle" defaultValue={project?.spotlightSubtitle ?? ""} placeholder="Featured build" className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
-            <FieldDescription>Optional small subtitle for the spotlight treatment.</FieldDescription>
+            <Input id="spotlightSubtitle" name="spotlightSubtitle" defaultValue={project?.spotlightSubtitle ?? ""} placeholder={tr ? "Öne çıkan çalışma" : "Featured build"} className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
+            <FieldDescription>{tr ? "İsteğe bağlı kısa alt başlık." : "Optional small subtitle for the spotlight treatment."}</FieldDescription>
           </div>
           <div className="space-y-2 md:col-span-2">
             <Label htmlFor="spotlightDescription" className="text-white/65">
-              Spotlight Description
+              {tr ? "Öne çıkan açıklama" : "Spotlight Description"}
             </Label>
             <Textarea
               id="spotlightDescription"
               name="spotlightDescription"
               defaultValue={project?.spotlightDescription ?? ""}
-              placeholder="Longer spotlight copy. Leave empty to use the project description."
+              placeholder={tr ? "Proje açıklamasını kullanmak için boş bırakın." : "Longer spotlight copy. Leave empty to use the project description."}
               className="min-h-24 border-white/10 bg-black/30 text-white placeholder:text-white/28"
             />
-            <FieldDescription>Optional custom description for the featured project section.</FieldDescription>
+            <FieldDescription>{tr ? "Öne çıkan proje bölümüne özel açıklama." : "Optional custom description for the featured project section."}</FieldDescription>
           </div>
           <MediaUrlInput
             assets={mediaAssets}
             name="spotlightImageUrl"
-            label="Spotlight Image"
+            label={tr ? "Öne çıkan görsel" : "Spotlight Image"}
             defaultValue={project?.spotlightImageUrl ?? ""}
             accept="IMAGE"
             placeholder="/uploads/images/project-spotlight.webp"
-            description="Optional image used in the featured visual area before falling back to the cover image."
+            description={tr ? "Boş bırakırsanız kapak görseli kullanılır." : "Optional image used in the featured visual area before falling back to the cover image."}
           />
           <div className="space-y-2">
             <Label htmlFor="spotlightMetricValue" className="text-white/65">
-              Spotlight Metric Value
+              {tr ? "Öne çıkan metrik değeri" : "Spotlight Metric Value"}
             </Label>
             <Input id="spotlightMetricValue" name="spotlightMetricValue" defaultValue={project?.spotlightMetricValue ?? ""} placeholder="40%" className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
-            <FieldDescription>Optional numeric or text value for the spotlight metric.</FieldDescription>
+            <FieldDescription>{tr ? "Sayısal değer veya metin." : "Optional numeric or text value for the spotlight metric."}</FieldDescription>
           </div>
           <div className="space-y-2">
             <Label htmlFor="spotlightMetricLabel" className="text-white/65">
-              Spotlight Metric Label
+              {tr ? "Öne çıkan metrik etiketi" : "Spotlight Metric Label"}
             </Label>
-            <Input id="spotlightMetricLabel" name="spotlightMetricLabel" defaultValue={project?.spotlightMetricLabel ?? ""} placeholder="faster triage" className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
-            <FieldDescription>Short label paired with the spotlight metric value.</FieldDescription>
+            <Input id="spotlightMetricLabel" name="spotlightMetricLabel" defaultValue={project?.spotlightMetricLabel ?? ""} placeholder={tr ? "daha hızlı inceleme" : "faster triage"} className="border-white/10 bg-black/30 text-white placeholder:text-white/28" />
+            <FieldDescription>{tr ? "Metrik değerinin yanında görünen kısa etiket." : "Short label paired with the spotlight metric value."}</FieldDescription>
           </div>
         </div>
       </div>
@@ -178,9 +181,9 @@ export function ProjectForm({ action, project, submitLabel, mediaAssets = [] }: 
               defaultChecked={project?.isFeatured ?? false}
               className="h-4 w-4 accent-white"
             />
-            Featured spotlight
+            {tr ? "Öne çıkar" : "Featured spotlight"}
           </label>
-          <FieldDescription className="mt-1">Featured projects are used in the spotlight section.</FieldDescription>
+          <FieldDescription className="mt-1">{tr ? "Öne çıkan projeler özel bölümde görünür." : "Featured projects are used in the spotlight section."}</FieldDescription>
         </div>
         <div>
           <label className="flex items-center gap-3 text-sm text-white/65">
@@ -190,16 +193,16 @@ export function ProjectForm({ action, project, submitLabel, mediaAssets = [] }: 
               defaultChecked={project?.isPublished ?? true}
               className="h-4 w-4 accent-white"
             />
-            Published
+            {tr ? "Yayında" : "Published"}
           </label>
-          <FieldDescription className="mt-1">Published projects are visible on the public portfolio.</FieldDescription>
+          <FieldDescription className="mt-1">{tr ? "Yayımlanan projeler portfolyoda görünür." : "Published projects are visible on the public portfolio."}</FieldDescription>
         </div>
       </div>
 
-      <FieldDescription>Upload project visuals in /admin/media, then choose them from the picker or paste the public URL.</FieldDescription>
+      <FieldDescription>{tr ? "Proje görsellerini Medya bölümünden yükleyin, ardından listeden seçin veya adresi yapıştırın." : "Upload project visuals in /admin/media, then choose them from the picker or paste the public URL."}</FieldDescription>
 
       <div className="flex justify-end">
-        <SubmitButton pendingLabel="Saving project...">
+        <SubmitButton pendingLabel={tr ? "Proje kaydediliyor…" : "Saving project..."}>
           {submitLabel}
         </SubmitButton>
       </div>

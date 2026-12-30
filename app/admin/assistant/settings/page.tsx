@@ -1,3 +1,5 @@
+import { adminTr } from "@/app/admin/locale";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -24,7 +26,7 @@ async function save(form: FormData) {
       rpm: z.coerce.number().int().min(1).max(10),
       visitor: z.coerce.number().int().min(1).max(40),
       policy: z.string().max(65000),
-      messages: z.string().trim().max(11000),
+      messages: z.string().trim().max(11000).optional(),
     })
     .safeParse(Object.fromEntries(form));
   if (!validated.success) redirect(path + "?state=invalid");
@@ -40,7 +42,7 @@ async function save(form: FormData) {
   const rules = encodePolicy(parsed.data);
   const lines = [
     ...new Set(
-      messages
+      (messages ?? "")
         .split("\n")
         .map((s) => s.trim())
         .filter(Boolean),
@@ -52,14 +54,19 @@ async function save(form: FormData) {
     lines.some((s) => s.length > 500)
   )
     redirect(path + "?state=invalid");
-  const replies = lines.length
-    ? encryptTwoFactorSecret("assistant:" + JSON.stringify(lines))
-    : null;
+  const replies =
+    messages === undefined
+      ? (await options()).replies
+      : lines.length
+        ? encryptTwoFactorSecret("assistant:" + JSON.stringify(lines))
+        : null;
   const changed = await prisma.$transaction(async (tx) => {
     const updated =
       revision === 0
         ? await tx.$executeRaw`INSERT INTO "AssistantOptions" (id,revision,daily,rpm,visitor,rules,replies)
-      VALUES (1,1,${daily},${rpm},${visitor},${rules},${replies}) ON CONFLICT DO NOTHING`
+      VALUES (1,1,${daily},${rpm},${visitor},${rules},${replies}) ON CONFLICT (id) DO UPDATE SET revision=1,
+      daily=EXCLUDED.daily,rpm=EXCLUDED.rpm,visitor=EXCLUDED.visitor,rules=EXCLUDED.rules,replies=EXCLUDED.replies
+      WHERE "AssistantOptions".revision=0`
         : await tx.$executeRaw`UPDATE "AssistantOptions" SET revision=revision+1,daily=${daily},rpm=${rpm},
       visitor=${visitor},rules=${rules},replies=${replies} WHERE id=1 AND revision=${revision}`;
     if (updated)
@@ -74,6 +81,7 @@ async function save(form: FormData) {
       });
     return updated;
   });
+  if (changed) revalidatePath("/admin/assistant", "layout");
   redirect(path + (changed ? "?state=saved" : "?state=conflict"));
 }
 const field =
@@ -83,14 +91,26 @@ export default async function Settings({
 }: {
   searchParams: Promise<{ state?: string }>;
 }) {
+  const tr = await adminTr();
+
   await owner();
   const config = await options();
-  const messages: string[] = JSON.parse(readReplies(config.replies) ?? "[]");
+  let messages: string[] = [];
+  let unreadable = false;
+  try {
+    messages = JSON.parse(readReplies(config.replies) ?? "[]");
+  } catch {
+    unreadable = true;
+  }
   const { state } = await searchParams;
   return (
     <AdminShell
-      title="Asistan ayarları"
-      description="Yalnızca site sahibi bu ayarları değiştirebilir. Gizlilik ve erişim kontrolleri daima açık kalır."
+      title={tr ? "Asistan ayarları" : "Assistant settings"}
+      description={
+        tr
+          ? "Yalnızca site sahibi bu ayarları değiştirebilir. Gizlilik ve erişim kontrolleri daima açık kalır."
+          : "Only the site owner can change these settings. Privacy and access checks always apply."
+      }
     >
       <form
         action={save}
@@ -101,21 +121,33 @@ export default async function Settings({
         {state && (
           <p role="status" className="rounded-xl bg-white/10 p-4">
             {state === "saved"
-              ? "Ayarlar kaydedildi."
+              ? tr
+                ? "Ayarlar kaydedildi."
+                : "Settings saved."
               : state === "conflict"
-                ? "Ayarlar başka bir oturumda değişti. Yeni değerleri kontrol edin."
-                : "Kuralları, limitleri ve özel yanıt sayısını kontrol edin."}
+                ? tr
+                  ? "Ayarlar başka bir oturumda değişti. Yeni değerleri kontrol edin."
+                  : "Settings changed in another session. Review the latest values."
+                : tr
+                  ? "Kuralları, limitleri ve özel yanıt sayısını kontrol edin."
+                  : "Check rules, limits and private reply count."}
           </p>
         )}
         <PolicyEditor initial={config.policy}>
           <section className="rounded-xl border border-white/10 p-5">
-            <h2 className="mb-4 text-base font-medium">Gemini sınırları</h2>
+            <h2 className="mb-4 text-base font-medium">
+              {tr ? "Gemini sınırları" : "Gemini limits"}
+            </h2>
             <div className="grid gap-4 sm:grid-cols-3">
               {(
                 [
-                  ["daily", "Site / gün", dailyLimit()],
-                  ["rpm", "Site / dakika", 10],
-                  ["visitor", "Ziyaretçi ağı / gün", 40],
+                  ["daily", tr ? "Site / gün" : "Site / day", dailyLimit()],
+                  ["rpm", tr ? "Site / dakika" : "Site / minute", 10],
+                  [
+                    "visitor",
+                    tr ? "Ziyaretçi ağı / gün" : "Visitor network / day",
+                    40,
+                  ],
                 ] as const
               ).map(([name, label, max]) => (
                 <label key={name}>
@@ -133,23 +165,32 @@ export default async function Settings({
               ))}
             </div>
           </section>
-          <details className="rounded-xl border border-white/10 p-5">
-            <summary className="cursor-pointer text-base">
-              Özel yanıtlar
-            </summary>
-            <label className="mt-4 block">
-              Her satıra bir yanıt yazın. 2–20 farklı yanıt, her biri en fazla
-              500 karakter. Boş bırakırsanız sunucu varsayılanları kullanılır.
-              <textarea
-                name="messages"
-                autoComplete="off"
-                rows={6}
-                className={field}
-                maxLength={11000}
-                defaultValue={messages.join("\n")}
-              />
-            </label>
-          </details>
+          {unreadable ? (
+            <p role="alert">
+              {tr
+                ? "Özel yanıtların şifresi çözülemedi. Bu kayıtlar korunacak."
+                : "Private replies could not be decrypted. They will remain unchanged."}
+            </p>
+          ) : (
+            <details className="rounded-xl border border-white/10 p-5">
+              <summary className="cursor-pointer text-base">
+                {tr ? "Özel yanıtlar" : "Private replies"}
+              </summary>
+              <label className="mt-4 block">
+                {tr
+                  ? "Her satıra bir yanıt yazın. 2–20 farklı yanıt, her biri en fazla 500 karakter. Boş bırakırsanız sunucu varsayılanları kullanılır."
+                  : "Enter 2–20 distinct replies, one per line, up to 500 characters each. Leave empty to use server defaults."}
+                <textarea
+                  name="messages"
+                  autoComplete="off"
+                  rows={6}
+                  className={field}
+                  maxLength={11000}
+                  defaultValue={messages.join("\n")}
+                />
+              </label>
+            </details>
+          )}
         </PolicyEditor>
       </form>
     </AdminShell>

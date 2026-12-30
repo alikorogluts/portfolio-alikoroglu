@@ -1,4 +1,6 @@
 "use client";
+import { feedback } from "@/app/admin/feedback";
+import {useAdminTr} from "@/app/admin/language";
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useMemo, useState } from "react";
@@ -9,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export function AdminLoginForm() {
+ const tr=useAdminTr();
+
   const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
@@ -41,7 +45,7 @@ export function AdminLoginForm() {
     } | null;
 
     if (!response.ok || !result?.success) {
-      setError("Email or password is incorrect.");
+      setError((tr ? "E-posta veya parola hatalı." : "Email or password is incorrect."));
       setIsSubmitting(false);
       return;
     }
@@ -68,7 +72,7 @@ export function AdminLoginForm() {
     });
 
     if (!response.ok) {
-      setError("Authenticator code or backup code is incorrect.");
+      setError((tr ? "Doğrulama kodu veya yedek kod hatalı." : "Authenticator code or backup code is incorrect."));
       setIsSubmitting(false);
       return;
     }
@@ -84,13 +88,13 @@ export function AdminLoginForm() {
         className="rounded-lg border border-white/10 bg-white/[0.035] p-6 shadow-2xl shadow-black/40 backdrop-blur-xl"
       >
         <div className="mb-7">
-          <h2 className="text-xl font-medium text-white">Two-Factor Check</h2>
-          <p className="mt-2 text-sm text-white/45">Enter your Google Authenticator code.</p>
+          <h2 className="text-xl font-medium text-white">{tr ? "İki adımlı doğrulama" : "Two-Factor Check"}</h2>
+          <p className="mt-2 text-sm text-white/45">{tr ? "Google Authenticator kodunuzu girin." : "Enter your Google Authenticator code."}</p>
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="token" className="text-white/65">
-            Authenticator code
+            {tr ? "Doğrulama kodu" : "Authenticator code"}
           </Label>
           <Input
             id="token"
@@ -100,7 +104,7 @@ export function AdminLoginForm() {
             value={token}
             onChange={(event) => setToken(event.target.value)}
             className="border-white/10 bg-black/30 text-white placeholder:text-white/25"
-            placeholder="123456 or backup code"
+            placeholder={tr ? "123456 veya yedek kod" : "123456 or backup code"}
             required
           />
         </div>
@@ -119,10 +123,10 @@ export function AdminLoginForm() {
             className="border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white"
           >
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back
+            {tr ? "Geri" : "Back"}
           </Button>
           <Button type="submit" disabled={isSubmitting} className="flex-1 bg-white text-black hover:bg-white/85">
-            {isSubmitting ? "Verifying..." : "Verify"}
+            {isSubmitting ? (tr ? "Doğrulanıyor…" : "Verifying...") : (tr ? "Doğrula" : "Verify")}
             <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
         </div>
@@ -136,20 +140,20 @@ export function AdminLoginForm() {
       className="rounded-lg border border-white/10 bg-white/[0.035] p-6 shadow-2xl shadow-black/40 backdrop-blur-xl"
     >
       <div className="mb-7">
-        <h2 className="text-xl font-medium text-white">Admin Login</h2>
-        <p className="mt-2 text-sm text-white/45">Sign in with your owner credentials.</p>
+        <h2 className="text-xl font-medium text-white">{tr ? "Yönetici girişi" : "Admin Login"}</h2>
+        <p className="mt-2 text-sm text-white/45">{tr ? "Yönetim hesabınızla giriş yapın." : "Sign in with your admin account."}</p>
       </div>
 
       {successMessage ? (
         <p className="mb-5 rounded-md border border-emerald-400/20 bg-emerald-400/10 p-3 text-sm text-emerald-100">
-          {successMessage}
+          {feedback(successMessage,tr)}
         </p>
       ) : null}
 
       <div className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="email" className="text-white/65">
-            Email
+            {tr ? "E-posta" : "Email"}
           </Label>
           <Input
             id="email"
@@ -165,7 +169,7 @@ export function AdminLoginForm() {
 
         <div className="space-y-2">
           <Label htmlFor="password" className="text-white/65">
-            Password
+            {tr ? "Parola" : "Password"}
           </Label>
           <Input
             id="password"
@@ -174,7 +178,7 @@ export function AdminLoginForm() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             className="border-white/10 bg-black/30 text-white placeholder:text-white/25"
-            placeholder="Password"
+            placeholder={tr ? "Parola" : "Password"}
             required
           />
         </div>
@@ -187,7 +191,7 @@ export function AdminLoginForm() {
         disabled={isSubmitting}
         className="mt-7 w-full bg-white text-black hover:bg-white/85"
       >
-        {isSubmitting ? "Signing in..." : "Sign in"}
+        {isSubmitting ? (tr ? "Giriş yapılıyor…" : "Signing in...") : (tr ? "Giriş yap" : "Sign in")}
         <ArrowRight className="ml-2 h-4 w-4" />
       </Button>
     </form>

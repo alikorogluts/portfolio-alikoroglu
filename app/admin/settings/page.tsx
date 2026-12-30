@@ -1,3 +1,4 @@
+import {adminTr} from "@/app/admin/locale";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,6 +16,8 @@ type SettingsPageProps = {
 };
 
 export default async function SettingsPage({ searchParams }: SettingsPageProps) {
+ const tr=await adminTr();
+
   await requireAdmin("site.manage");
   const { success, error } = await searchParams;
   const [settings, mediaAssets] = await Promise.all([
@@ -32,86 +35,86 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   }));
 
   return (
-    <AdminShell title="Site ayarları" description="Görünürlük, bakım modu, iletişim ve ziyaretçi ölçümleri.">
+    <AdminShell title={tr ? "Site ayarları" : "Site settings"} description={tr ? "Görünürlük, bakım modu, iletişim ve ziyaretçi ölçümleri." : "Visibility, maintenance, contact and analytics."}>
       <AdminFeedback message={success} />
       <AdminFeedback message={error} type="error" />
       <form action={updateSettings} className="grid gap-5">
         <SectionCard>
-          <h2 className="mb-5 text-lg font-medium">Genel</h2>
+          <h2 className="mb-5 text-lg font-medium">{tr ? "Genel" : "General"}</h2>
           <div className="grid gap-4 md:grid-cols-2">
-            <Field name="siteTitle" label="Site başlığı" value={settings?.siteTitle ?? "Ali Koroglu - Full-Stack & Mobile Developer"} required placeholder="Ali Koroglu - Full-Stack & Mobile Developer" description="Sekmelerde ve arama sonuçlarında görünür." />
-            <Field name="defaultLanguage" label="Varsayılan dil" value={settings?.defaultLanguage ?? "en"} required placeholder="en" description="Sayfa dil kodu." />
+            <Field name="siteTitle" label={tr ? "Site başlığı" : "Site title"} value={settings?.siteTitle ?? "Ali Koroglu - Full-Stack & Mobile Developer"} required placeholder="Ali Koroglu - Full-Stack & Mobile Developer" description={tr ? "Sekmelerde ve arama sonuçlarında görünür." : "Displayed in browser tabs and search results."} />
+            <Field name="defaultLanguage" label={tr ? "Varsayılan dil" : "Default language"} value={settings?.defaultLanguage ?? "en"} required placeholder="en" description={tr ? "Sayfa dil kodu." : "Document language code."} />
             <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="siteDescription" className="text-white/65">Site açıklaması</Label>
-              <Textarea id="siteDescription" name="siteDescription" defaultValue={settings?.siteDescription ?? ""} required placeholder="Short SEO description for search and social previews." className="min-h-24 border-white/10 bg-black/30 text-white placeholder:text-white/28" />
-              <FieldDescription>Arama sonuçları ve bağlantı önizlemeleri için kullanılır.</FieldDescription>
+              <Label htmlFor="siteDescription" className="text-white/65">{tr ? "Site açıklaması" : "Site description"}</Label>
+              <Textarea id="siteDescription" name="siteDescription" defaultValue={settings?.siteDescription ?? ""} required placeholder={tr ? "Arama sonuçları ve sosyal paylaşımlar için kısa açıklama." : "Short SEO description for search and social previews."} className="min-h-24 border-white/10 bg-black/30 text-white placeholder:text-white/28" />
+              <FieldDescription>{tr ? "Arama sonuçları ve bağlantı önizlemeleri için kullanılır." : "Used in search results and link previews."}</FieldDescription>
             </div>
-            <Field name="footerCopyrightText" label="Alt bilgi telif metni" value={settings?.footerCopyrightText ?? ""} placeholder="© 2026 Ali Koroglu" description="Sayfanın altında görünür." />
+            <Field name="footerCopyrightText" label={tr ? "Alt bilgi telif metni" : "Footer copyright"} value={settings?.footerCopyrightText ?? ""} placeholder="© 2026 Ali Koroglu" description={tr ? "Sayfanın altında görünür." : "Displayed at the bottom of the page."} />
           </div>
         </SectionCard>
 
         <SectionCard>
-          <h2 className="mb-5 text-lg font-medium">Görünürlük</h2>
+          <h2 className="mb-5 text-lg font-medium">{tr ? "Görünürlük" : "Visibility"}</h2>
           <div className="grid gap-3 md:grid-cols-2">
-            <Toggle name="maintenanceMode" label="Bakım modu" checked={settings?.maintenanceMode ?? false} description="Açıldığında ziyaretçiler yalnızca bakım sayfasını görür." />
-            <Toggle name="showAvailabilityBadge" label="İş fırsatlarına açıklık rozeti" checked={settings?.showAvailabilityBadge ?? true} description="Profildeki çalışma durumunu gösterir." />
-            <Toggle name="showDownloadCvButton" label="CV indirme düğmesi" checked={settings?.showDownloadCvButton ?? true} description="CV bağlantısı varsa gösterir." />
-            <Toggle name="showGithubButton" label="GitHub düğmesi" checked={settings?.showGithubButton ?? true} description="GitHub bağlantısı varsa gösterir." />
-            <Toggle name="showEmailButton" label="E-posta düğmesi" checked={settings?.showEmailButton ?? true} description="Profil adresi varsa gösterir." />
+            <Toggle name="maintenanceMode" label={tr ? "Bakım modu" : "Maintenance mode"} checked={settings?.maintenanceMode ?? false} description={tr ? "Açıldığında ziyaretçiler yalnızca bakım sayfasını görür." : "Visitors will only see the maintenance page."} />
+            <Toggle name="showAvailabilityBadge" label={tr ? "İş fırsatlarına açıklık rozeti" : "Availability badge"} checked={settings?.showAvailabilityBadge ?? true} description={tr ? "Profildeki çalışma durumunu gösterir." : "Show the work status from the profile."} />
+            <Toggle name="showDownloadCvButton" label={tr ? "CV indirme düğmesi" : "CV download button"} checked={settings?.showDownloadCvButton ?? true} description={tr ? "CV bağlantısı varsa gösterir." : "Shown when a CV link exists."} />
+            <Toggle name="showGithubButton" label={tr ? "GitHub düğmesi" : "GitHub button"} checked={settings?.showGithubButton ?? true} description={tr ? "GitHub bağlantısı varsa gösterir." : "Shown when a GitHub link exists."} />
+            <Toggle name="showEmailButton" label={tr ? "E-posta düğmesi" : "Email button"} checked={settings?.showEmailButton ?? true} description={tr ? "Profil adresi varsa gösterir." : "Shown when the profile has an email address."} />
           </div>
         </SectionCard>
 
         <SectionCard>
-          <h2 className="mb-5 text-lg font-medium">Bakım sayfası</h2>
+          <h2 className="mb-5 text-lg font-medium">{tr ? "Bakım sayfası" : "Maintenance page"}</h2>
           <div className="grid gap-4 md:grid-cols-2">
-            <Field name="maintenanceTitle" label="Bakım başlığı" value={settings?.maintenanceTitle ?? ""} placeholder="Portfolio updates in progress." description="Bakım sırasında gösterilen başlık." />
-            <Field name="maintenanceExpectedBackAt" label="Tahmini dönüş" value={settings?.maintenanceExpectedBackAt ?? ""} placeholder="Back soon" description="Ziyaretçilere gösterilecek süre veya tarih." />
+            <Field name="maintenanceTitle" label={tr ? "Bakım başlığı" : "Maintenance title"} value={settings?.maintenanceTitle ?? ""} placeholder={tr ? "Portfolyo güncelleniyor." : "Portfolio updates in progress."} description={tr ? "Bakım sırasında gösterilen başlık." : "Heading shown during maintenance."} />
+            <Field name="maintenanceExpectedBackAt" label={tr ? "Tahmini dönüş" : "Expected return"} value={settings?.maintenanceExpectedBackAt ?? ""} placeholder={tr ? "Yakında döneceğiz" : "Back soon"} description={tr ? "Ziyaretçilere gösterilecek süre veya tarih." : "Time or date shown to visitors."} />
             <MediaUrlInput
               assets={pickerAssets}
               name="maintenanceImageUrl"
-              label="Bakım görseli"
+              label={tr ? "Bakım görseli" : "Maintenance image"}
               defaultValue={settings?.maintenanceImageUrl ?? ""}
               accept="IMAGE"
               placeholder="/uploads/images/maintenance.webp"
-              description="Boş bırakırsanız varsayılan görsel gösterilir."
+              description={tr ? "Boş bırakırsanız varsayılan görsel gösterilir." : "Leave blank to keep the default visual."}
             />
             <MediaUrlInput
               assets={pickerAssets}
               name="ogImageUrl"
-              label="Paylaşım görseli"
+              label={tr ? "Paylaşım görseli" : "Social preview image"}
               defaultValue={settings?.ogImageUrl ?? ""}
               accept="IMAGE"
               placeholder="/uploads/images/og-image.webp"
-              description="Sosyal medya paylaşımlarında görünür."
+              description={tr ? "Sosyal medya paylaşımlarında görünür." : "Shown when sharing on social media."}
             />
             <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="maintenanceDescription" className="text-white/65">Maintenance Description</Label>
-              <Textarea id="maintenanceDescription" name="maintenanceDescription" defaultValue={settings?.maintenanceDescription ?? ""} placeholder="The portfolio is temporarily unavailable while updates are being applied." className="min-h-24 border-white/10 bg-black/30 text-white placeholder:text-white/28" />
-              <FieldDescription>Short supporting text shown below the maintenance title.</FieldDescription>
+              <Label htmlFor="maintenanceDescription" className="text-white/65">{tr ? "Bakım açıklaması" : "Maintenance Description"}</Label>
+              <Textarea id="maintenanceDescription" name="maintenanceDescription" defaultValue={settings?.maintenanceDescription ?? ""} placeholder={tr ? "Güncellemeler sırasında portfolyoya geçici olarak erişilemiyor." : "The portfolio is temporarily unavailable while updates are being applied."} className="min-h-24 border-white/10 bg-black/30 text-white placeholder:text-white/28" />
+              <FieldDescription>{tr ? "Bakım başlığının altındaki kısa metin." : "Short supporting text shown below the maintenance title."}</FieldDescription>
             </div>
           </div>
-          <FieldDescription className="mt-4">Use /admin/media to upload and copy image URLs, or choose uploaded images from the picker.</FieldDescription>
+          <FieldDescription className="mt-4">{tr ? "Medya bölümünden görsel yükleyip bağlantıyı kopyalayın veya listeden seçin." : "Use /admin/media to upload and copy image URLs, or choose uploaded images from the picker."}</FieldDescription>
         </SectionCard>
 
         <SectionCard>
-          <h2 className="mb-5 text-lg font-medium">İletişim</h2>
+          <h2 className="mb-5 text-lg font-medium">{tr ? "İletişim" : "Contact"}</h2>
           <div className="grid gap-4 md:grid-cols-2">
-            <Toggle name="contactFormEnabled" label="İletişim formu" checked={settings?.contactFormEnabled ?? true} description="Form ve asistan üzerinden iletişim talebi almayı açar." />
-            <Field name="contactRecipientEmail" label="İletişim adresi" value={settings?.contactRecipientEmail ?? ""} placeholder="you@example.com" description="Bildirimler sunucuda belirlenen OWNER_EMAIL_TO adresine gider. Bu alan gönderim adresini değiştirmez." />
+            <Toggle name="contactFormEnabled" label={tr ? "İletişim formu" : "Contact form"} checked={settings?.contactFormEnabled ?? true} description={tr ? "Form ve asistan üzerinden iletişim talebi almayı açar." : "Accept contact requests from the form and assistant."} />
+            <Field name="contactRecipientEmail" label={tr ? "İletişim adresi" : "Contact address"} value={settings?.contactRecipientEmail ?? ""} placeholder="you@example.com" description={tr ? "Bildirimler sunucuda belirlenen OWNER_EMAIL_TO adresine gider. Bu alan gönderim adresini değiştirmez." : "Notifications go to OWNER_EMAIL_TO on the server. This field does not change the delivery address."} />
           </div>
         </SectionCard>
 
         <SectionCard>
-          <h2 className="mb-5 text-lg font-medium">Ziyaretçi ölçümleri</h2>
+          <h2 className="mb-5 text-lg font-medium">{tr ? "Ziyaretçi ölçümleri" : "Analytics"}</h2>
           <div className="grid gap-4 md:grid-cols-3">
-            <Toggle name="analyticsEnabled" label="Analizi etkinleştir" checked={settings?.analyticsEnabled ?? false} description="Ziyaretçi ölçümünü etkinleştirir." />
-            <Field name="analyticsProvider" label="Analiz servisi" value={settings?.analyticsProvider ?? ""} placeholder="google" description="Supported: Google Analytics, Plausible, Umami" />
-            <Field name="analyticsId" label="Analiz kimliği" value={settings?.analyticsId ?? ""} placeholder="G-XXXXXXXXXX" description="Servisinizin sağladığı kimlik veya site anahtarı." />
+            <Toggle name="analyticsEnabled" label={tr ? "Analizi etkinleştir" : "Enable analytics"} checked={settings?.analyticsEnabled ?? false} description={tr ? "Ziyaretçi ölçümünü etkinleştirir." : "Enable visitor measurement."} />
+            <Field name="analyticsProvider" label={tr ? "Analiz servisi" : "Analytics provider"} value={settings?.analyticsProvider ?? ""} placeholder="google" description={tr ? "Desteklenen servisler Google Analytics, Plausible ve Umami" : "Supported: Google Analytics, Plausible, Umami"} />
+            <Field name="analyticsId" label={tr ? "Analiz kimliği" : "Analytics ID"} value={settings?.analyticsId ?? ""} placeholder="G-XXXXXXXXXX" description={tr ? "Servisinizin sağladığı kimlik veya site anahtarı." : "ID or site key supplied by the provider."} />
           </div>
         </SectionCard>
 
         <div className="sticky bottom-0 z-10 flex justify-end border-t border-white/10 bg-[#0b0e12] py-4">
-          <SubmitButton pendingLabel="Kaydediliyor…">Ayarları kaydet</SubmitButton>
+          <SubmitButton pendingLabel={tr ? "Kaydediliyor…" : "Saving…"}>{tr ? "Ayarları kaydet" : "Save settings"}</SubmitButton>
         </div>
       </form>
     </AdminShell>

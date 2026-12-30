@@ -1,3 +1,4 @@
+import {adminTr} from "@/app/admin/locale";
 import { notFound } from "next/navigation";
 
 import { requireAdmin } from "@/lib/auth";
@@ -13,6 +14,8 @@ type EditProjectPageProps = {
 };
 
 export default async function EditProjectPage({ params }: EditProjectPageProps) {
+ const tr=await adminTr();
+
   await requireAdmin("content.write");
   const { id } = await params;
   const [project, mediaAssets] = await Promise.all([
@@ -38,8 +41,8 @@ export default async function EditProjectPage({ params }: EditProjectPageProps) 
   }));
 
   return (
-    <AdminShell title="Edit Project" description={project.title}>
-      <ProjectForm action={updateProjectWithId} project={project} submitLabel="Save Changes" mediaAssets={pickerAssets} />
+    <AdminShell title={tr ? "Projeyi düzenle" : "Edit Project"} description={project.title}>
+      <ProjectForm action={updateProjectWithId} project={project} submitLabel={tr ? "Değişiklikleri kaydet" : "Save Changes"} mediaAssets={pickerAssets} />
     </AdminShell>
   );
 }

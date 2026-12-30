@@ -1,5 +1,5 @@
 // Only explicitly reviewed questions can spend model quota. Never forward visitor text.
-const catalog = [
+export const catalog = [
   ["Ali hangi projeler üzerinde çalıştı?", "Projeleri", "Projeler", "Ali'nin projeleri neler?", "TruvaLens ne işe yarıyor?", "Fast Chat nedir?", "Fast Chat ne işe yarıyor?", "Yoklama sistemi nasıl çalışıyor?", "TruvaLens nedir?", "Ali hangi teknolojilerle çalışıyor?", "Ali hangi alanlarda çalışıyor?", "Ali ne iş yapıyor?", "RabbitMQ hangi projelerde kullanılıyor?"],
   ["Hangi teknolojileri kullanıyor?", "Ali hangi teknolojileri kullanıyor?", "Teknik yetenekleri neler?"],
   ["Ali kimdir?", "Ali Köroğlu kimdir?", "Ali'nin deneyimi nedir?"],

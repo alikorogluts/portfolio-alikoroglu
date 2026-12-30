@@ -1,3 +1,4 @@
+import {pruneUsage} from "@/lib/ai/usage";
 import { notifyOwner } from "@/lib/notify-owner";
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
     const leadId=randomUUID();
     const inserted=await prisma.$transaction(async tx=>{
       await tx.$executeRaw`DELETE FROM "AssistantLead" WHERE "createdAt" < NOW() - INTERVAL '30 days'`;
-      await tx.$executeRaw`DELETE FROM "AssistantRateBucket" WHERE "updatedAt" < NOW() - INTERVAL '7 days'`;
+  await pruneUsage(tx);
       return tx.$executeRaw`
         INSERT INTO "AssistantLead" ("id","sessionKey","name","email","note","topics","tone","turnCount","consentedAt","createdAt")
         VALUES (${leadId},${session},${name},${email},${note},ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(topics)}::jsonb)),${tone},${claims.length},NOW(),NOW())

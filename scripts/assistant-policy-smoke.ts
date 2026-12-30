@@ -138,3 +138,24 @@ assert.equal(policySchema.safeParse({...policy,routes:[...policy.routes,policy.r
 assert.equal(policySchema.safeParse({...policy,cacheMinutes:-1}).success,false);
 assert.equal(policySchema.safeParse({...policy,routes:[{...policy.routes[0],value:"test@example.com"}]}).success,false);
 console.log("Routing policy, legacy settings and validation checks passed");
+
+import {publicReply} from "../lib/ai/public-reply";
+import {historySeries} from "../lib/ai/history";
+import {catalog} from "../lib/ai/approved-questions";
+const visible={answer:"Hello",evidence:"signed",section:"projects",language:"en"};
+assert.deepEqual(publicReply({...visible,source:"gemini",tokens:301,modelUsage:2,modelLimit:10,usage:{used:1},reason:"visitor",latencyMs:45}),visible);
+const series=historySeries("2026-01-01",[{key:"request:global-day:2025-12-31",count:17},{key:"gemini:day:2026-01-01",count:3},{key:"stats:2026-01-01:tokens",count:421},{key:"gemini:visitor:2026-01-01:example",count:12}]);
+assert.equal(series.length,90);
+assert.equal(series[88].request,17);
+assert.equal(series[89].gemini,3);
+assert.equal(series[89].tokens,421);
+assert.equal(series[87].gemini,0);
+for(const trigger of catalog){
+ const override={trigger,action:"gemini",match:"exact",value:trigger} as const;
+ const saved=decodePolicy(encodePolicy({...defaults,routes:[override]}));
+ assert.equal(routeQuestion(saved,trigger).action,"gemini",trigger);
+ const edited=decodePolicy(encodePolicy({...saved,routes:[{...override,action:"reply",value:"Updated reply"}]}));
+ assert.equal(routeQuestion(edited,trigger).action,"reply",trigger);
+ assert.equal(routeQuestion({...edited,routes:[]},trigger).action,"auto",trigger);
+}
+console.log("Public reply, usage history and built-in rule override checks passed");

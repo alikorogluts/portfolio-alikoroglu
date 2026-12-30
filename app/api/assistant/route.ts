@@ -1,3 +1,4 @@
+import { publicReply } from "@/lib/ai/public-reply";
 import { countMetric } from "@/lib/ai/usage";
 import { projectGuide } from "@/lib/ai/project-guide";
 import { aliNote, personalGreeting } from "@/lib/ai/personal-greeting";
@@ -48,13 +49,13 @@ export async function POST(request: NextRequest) {
   try {
     const settings = await getSiteSettings();
     if (settings.maintenanceMode) return jsonError("Asistan şu anda bakımda.",503);
-    const used=await reserveQuota(request.headers,"request");
+    await reserveQuota(request.headers,"request");
     async function respond(data: Record<string,unknown>, init?:ResponseInit){
       if(data.source==="custom")await countMetric("custom");
       if(!data.private && !data.source) {
         await countMetric(data.alternatives?"redirect":"brief" in data?"sales":data.section?"navigation":"greeting");
       }
-      return NextResponse.json({source:"site",usage:{used,limit:40},...data},init);
+      return NextResponse.json(publicReply(data),init);
     }
     const config=await options();
     // Private messages bypass model, retrieval, lead evidence and all conversation storage.
@@ -157,11 +158,11 @@ export async function POST(request: NextRequest) {
       return respond({answer:cached,section:destination,project,language,evidence,source:"cache"});
     }
     let result:{answer?:unknown;latencyMs?:number;tokens?:number};
-    let modelUsage: number | undefined;
+
     if (provider==="local") result=await postToLocalModel(approved,language,runtimeContext);
     else {
       try {
-        modelUsage=await reserveQuota(request.headers,"gemini",config);
+        await reserveQuota(request.headers,"gemini",config);
         result=await generateGeminiAnswer(approved,language,runtimeContext,policy.style);
         await countMetric("success");
         if(result.tokens)await countMetric("tokens",result.tokens);
@@ -189,7 +190,7 @@ export async function POST(request: NextRequest) {
       return respond({source:"filtered",answer:fallback,evidence,section:destination,project,language});
     }
     if(policy.cacheMinutes>0)await remember(key,answer,policy.cacheMinutes).catch(()=>undefined);
-    return respond({answer,section:destination,project,language,latencyMs:result.latencyMs,evidence,source:provider,tokens:result.tokens,modelUsage,modelLimit:config.visitor});
+    return respond({answer,section:destination,project,language,evidence,source:provider});
   } catch (error) {
     if (error instanceof RateLimitError) return jsonError("Şu anki asistan kullanım sınırına ulaşıldı. Daha sonra tekrar dene veya iletişim formunu kullan.",429);
     await notifyOwner(error instanceof GeminiRequestError && error.status===429 ? "quota":"assistant");

@@ -1,4 +1,5 @@
 "use client";
+import {useAdminTr} from "@/app/admin/language";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -7,6 +8,8 @@ import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
 export function MessagesFilter({ query, status }: { query: string; status: string }) {
+ const tr=useAdminTr();
+
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -69,7 +72,7 @@ export function MessagesFilter({ query, status }: { query: string; status: strin
         <Input
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          placeholder="Ad, e-posta, konu veya mesaj ara"
+          placeholder={tr ? "Ad, e-posta, konu veya mesaj ara" : "Search name, email, subject or message"}
           className="border-white/10 bg-black/30 pl-9 text-white placeholder:text-white/28"
         />
       </div>
@@ -78,10 +81,10 @@ export function MessagesFilter({ query, status }: { query: string; status: strin
         onChange={(event) => updateStatus(event.target.value)}
         className="h-10 rounded-md border border-white/10 bg-black/30 px-3 text-sm text-white outline-none"
       >
-        <option value="all">Tümü</option>
-        <option value="unread">Okunmadı</option>
-        <option value="read">Okundu</option>
-        <option value="archived">Arşiv</option>
+        <option value="all">{tr ? "Tümü" : "All"}</option>
+        <option value="unread">{tr ? "Okunmadı" : "Unread"}</option>
+        <option value="read">{tr ? "Okundu" : "Read"}</option>
+        <option value="archived">{tr ? "Arşiv" : "Archived"}</option>
       </select>
     </div>
   );

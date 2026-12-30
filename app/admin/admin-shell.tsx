@@ -12,7 +12,7 @@ export async function AdminShell({ children, title, description }: AdminShellPro
   const user = await requireAdmin("account.self");
 
   return (
-    <main lang="tr" className="min-h-screen bg-[#0b0e12] text-white [color-scheme:dark]">
+    <main className="min-h-screen bg-[#0b0e12] text-white [color-scheme:dark]">
       <AdminSidebar email={user.email} role={user.role} />
       <AdminHeader email={user.email} role={user.role} />
 

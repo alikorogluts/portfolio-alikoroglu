@@ -1,3 +1,4 @@
+import {adminTr} from "@/app/admin/locale";
 import { requireAdmin } from "@/lib/auth";
 import { roleNames } from "@/lib/admin-access";
 import { prisma } from "@/lib/prisma";
@@ -6,26 +7,18 @@ import { SectionCard, StatusBadge } from "../admin-ui";
 import { SubmitButton, ConfirmSubmitButton } from "../form-controls";
 import { addMember, updateMember } from "./actions";
 
-const results: Record<string, string> = {
-  added: "Hesap oluşturuldu.",
-  saved: "Erişim güncellendi ve üyenin açık oturumları kapatıldı.",
-  unchanged: "Herhangi bir değişiklik yok.",
-  invalid: "Alanları kontrol edin. Sahip hesapları bu ekrandan değiştirilemez.",
-  conflict:
-    "Hesap değişti veya artık düzenlenemiyor. Güncel bilgileri kontrol edin.",
-  duplicate: "Bu e-posta adresi zaten kayıtlı.",
-  error: "Hesap kaydedilemedi. Tekrar deneyin.",
-};
 const field =
   "mt-1.5 block w-full rounded-lg border border-white/15 bg-[#0b0e12] px-3 py-2 text-sm";
-function RoleSelect({ value = "VIEWER" }: { value?: string }) {
+async function RoleSelect({ value = "VIEWER" }: { value?: string }) {
+ const tr=await adminTr();
+
   return (
     <label>
-      Rol
+      {tr ? "Rol" : "Role"}
       <select name="role" defaultValue={value} className={field}>
         {(["VIEWER", "EDITOR", "ADMIN"] as const).map((r) => (
           <option key={r} value={r}>
-            {roleNames[r]}
+            {(tr ? roleNames[r] : r)}
           </option>
         ))}
       </select>
@@ -37,7 +30,19 @@ export default async function Team({
 }: {
   searchParams: Promise<{ state?: string }>;
 }) {
-  const owner = await requireAdmin("team.manage");
+ const tr=await adminTr();
+
+  const results: Record<string, string> = {
+  added: (tr ? "Hesap oluşturuldu." : "Account created."),
+  saved: (tr ? "Erişim güncellendi ve üyenin açık oturumları kapatıldı." : "Access updated and the member’s sessions closed."),
+  unchanged: (tr ? "Herhangi bir değişiklik yok." : "No changes."),
+  invalid: (tr ? "Alanları kontrol edin. Sahip hesapları bu ekrandan değiştirilemez." : "Check the fields. Owner accounts are protected."),
+  conflict:
+    (tr ? "Hesap değişti veya artık düzenlenemiyor. Güncel bilgileri kontrol edin." : "This account changed or can no longer be edited. Review the latest values."),
+  duplicate: (tr ? "Bu e-posta adresi zaten kayıtlı." : "This email address is already registered."),
+  error: (tr ? "Hesap kaydedilemedi. Tekrar deneyin." : "Unable to save the account. Please try again."),
+};
+const owner = await requireAdmin("team.manage");
   const { state } = await searchParams;
   const members = await prisma.adminUser.findMany({
     orderBy: { createdAt: "asc" },
@@ -53,8 +58,8 @@ export default async function Team({
   });
   return (
     <AdminShell
-      title="Ekip ve yetkiler"
-      description="Yalnızca sahipler hesap ekleyebilir, rol değiştirebilir ve erişimi durdurabilir. Sahip hesapları korumalıdır."
+      title={tr ? "Ekip ve yetkiler" : "Team & permissions"}
+      description={tr ? "Yalnızca sahipler hesap ekleyebilir, rol değiştirebilir ve erişimi durdurabilir. Sahip hesapları korumalıdır." : "Only owners can add accounts, change roles and suspend access. Owner accounts are protected."}
     >
       {state && Object.hasOwn(results, state) && (
         <p
@@ -66,14 +71,14 @@ export default async function Team({
       )}
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         {[
-          ["Görüntüleyici", "Taslak ve yayımlanmış projeleri inceler."],
+          [(tr ? "Görüntüleyici" : "Viewer"), (tr ? "Taslak ve yayımlanmış projeleri inceler." : "Review drafts and published projects.")],
           [
-            "Editör",
-            "İçerik ekler, düzenler, yayımlar ve medya yükler. Kayıt silemez.",
+            (tr ? "Editör" : "Editor"),
+            (tr ? "İçerik ekler, düzenler, yayımlar ve medya yükler. Kayıt silemez." : "Create, edit and publish content and upload media. Cannot delete records."),
           ],
           [
-            "Yönetici",
-            "İçerik silebilir. Mesajları, talepleri, GitHub aktarımını ve site ayarlarını yönetir. İşlem geçmişini görür.",
+            (tr ? "Yönetici" : "Administrator"),
+            (tr ? "İçerik silebilir. Mesajları, talepleri, GitHub aktarımını ve site ayarlarını yönetir. İşlem geçmişini görür." : "Delete content, manage messages, leads, GitHub imports and site settings, and view the activity log."),
           ],
         ].map(([title, text]) => (
           <SectionCard key={title}>
@@ -83,13 +88,13 @@ export default async function Team({
         ))}
       </div>
       <details className="mb-6 rounded-xl border border-white/10 bg-[#12161c] p-5">
-        <summary className="font-medium">Yeni üye ekle</summary>
+        <summary className="font-medium">{tr ? "Yeni üye ekle" : "Add member"}</summary>
         <form
           action={addMember}
           className="mt-5 grid gap-4 text-sm sm:grid-cols-2"
         >
           <label>
-            Ad soyad
+            {tr ? "Ad soyad" : "Full name"}
             <input
               className={field}
               name="name"
@@ -99,7 +104,7 @@ export default async function Team({
             />
           </label>
           <label>
-            E-posta
+            {tr ? "E-posta" : "Email"}
             <input
               className={field}
               name="email"
@@ -110,7 +115,7 @@ export default async function Team({
             />
           </label>
           <label>
-            İlk parola
+            {tr ? "İlk parola" : "Initial password"}
             <input
               className={field}
               name="password"
@@ -123,16 +128,14 @@ export default async function Team({
           </label>
           <RoleSelect />
           <p className="text-xs leading-5 text-slate-400">
-            En az 12 karakter, en fazla 72 bayt. Otomatik e-posta gönderilmez.
-            Parolayı güvenli bir kanaldan iletin ve ilk girişte değiştirilmesini
-            isteyin.
+            {tr ? "En az 12 karakter, en fazla 72 bayt. Otomatik e-posta gönderilmez. Parolayı güvenli bir kanaldan iletin ve ilk girişte değiştirilmesini isteyin." : "At least 12 characters, up to 72 bytes. No email is sent. Share the password securely and ask the member to change it at first sign-in."}
           </p>
           <SubmitButton className="justify-self-end">
-            Hesap oluştur
+            {tr ? "Hesap oluştur" : "Create account"}
           </SubmitButton>
         </form>
       </details>
-      <h2 className="mb-4 text-lg font-medium">Üyeler · {members.length}</h2>
+      <h2 className="mb-4 text-lg font-medium">{tr ? "Üyeler ·" : "Members ·"} {members.length}</h2>
       <div className="grid gap-3">
         {members.map((m) => (
           <SectionCard
@@ -143,24 +146,24 @@ export default async function Team({
               <div className="flex flex-wrap items-center gap-2">
                 <strong>
                   {m.name || m.email}
-                  {m.id === owner.id ? " (siz)" : ""}
+                  {m.id === owner.id ? (tr ? "(siz)" : "(you)") : ""}
                 </strong>
                 <StatusBadge tone={m.isActive ? "success" : "neutral"}>
-                  {m.isActive ? "Aktif" : "Pasif"}
+                  {m.isActive ? (tr ? "Aktif" : "Active") : (tr ? "Pasif" : "Inactive")}
                 </StatusBadge>
               </div>
               <p className="mt-1 text-sm text-slate-400">{m.email}</p>
               <p className="mt-2 text-xs text-slate-400">
                 {m.lastLoginAt
-                  ? "Son giriş · " +
-                    m.lastLoginAt.toLocaleString("tr-TR", {
+                  ? (tr ? "Son giriş ·" : "Last sign-in ·") + " " +
+                    m.lastLoginAt.toLocaleString(tr?"tr-TR":"en-US", {
                       timeZone: "Europe/Istanbul",
                     })
-                  : "Henüz giriş yapmadı"}
+                  : (tr ? "Henüz giriş yapmadı" : "No sign-ins yet")}
               </p>
             </div>
             {m.role === "OWNER" ? (
-              <span className="text-sm text-teal-200">Sahip · Korumalı</span>
+              <span className="text-sm text-teal-200">{tr ? "Sahip · Korumalı" : "Owner · Protected"}</span>
             ) : (
               <form
                 action={updateMember}
@@ -174,26 +177,26 @@ export default async function Team({
                 />
                 <RoleSelect value={m.role} />
                 <label>
-                  Erişim
+                  {tr ? "Erişim" : "Access"}
                   <select
                     className={field}
                     name="status"
                     defaultValue={m.isActive ? "active" : "inactive"}
                   >
-                    <option value="active">Aktif</option>
-                    <option value="inactive">Pasif</option>
+                    <option value="active">{tr ? "Aktif" : "Active"}</option>
+                    <option value="inactive">{tr ? "Pasif" : "Inactive"}</option>
                   </select>
                 </label>
                 <ConfirmSubmitButton
                   className="border-white/15 bg-white/5 text-white"
-                  title="Erişim güncellensin mi?"
+                  title={tr ? "Erişim güncellensin mi?" : "Update access?"}
                   description={
-                    m.email +
-                    " hesabının rolü veya durumu değişirse tüm açık oturumları kapatılır."
+                    m.email + " " +
+                    (tr ? "hesabının rolü veya durumu değişirse tüm açık oturumları kapatılır." : "will be signed out of all sessions if the role or status changes.")
                   }
-                  confirmLabel="Güncelle"
+                  confirmLabel={tr ? "Güncelle" : "Update"}
                 >
-                  Kaydet
+                  {tr ? "Kaydet" : "Save"}
                 </ConfirmSubmitButton>
               </form>
             )}

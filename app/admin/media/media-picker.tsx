@@ -1,4 +1,5 @@
 "use client";
+import {useAdminTr} from "@/app/admin/language";
 
 import { useMemo, useState } from "react";
 import { FileText, ImageIcon } from "lucide-react";
@@ -54,6 +55,8 @@ export function MediaUrlInput({
   placeholder,
   description,
 }: MediaUrlInputProps) {
+ const tr=useAdminTr();
+
   const [value, setValue] = useState(defaultValue ?? "");
   const [open, setOpen] = useState(false);
   const visibleAssets = useMemo(
@@ -79,21 +82,21 @@ export function MediaUrlInput({
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button type="button" variant="outline" className="border-white/10 bg-white/[0.03] text-white hover:bg-white/10 hover:text-white">
-              Choose media
+              {tr ? "Medya seç" : "Choose media"}
             </Button>
           </DialogTrigger>
           <DialogContent className="max-h-[85vh] max-w-4xl overflow-hidden border-white/10 bg-[#070708] text-white">
             <DialogHeader>
-              <DialogTitle>Select media</DialogTitle>
+              <DialogTitle>{tr ? "Medya seç" : "Select media"}</DialogTitle>
               <DialogDescription className="text-white/45">
-                Pick an uploaded asset or keep editing the URL manually.
+                {tr ? "Yüklenmiş bir dosya seçin veya adresi elle düzenleyin." : "Pick an uploaded asset or keep editing the URL manually."}
               </DialogDescription>
             </DialogHeader>
 
             <div className="grid max-h-[62vh] gap-3 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
               {visibleAssets.length === 0 ? (
                 <div className="rounded-md border border-white/10 bg-black/20 p-4 text-sm text-white/45 sm:col-span-2 lg:col-span-3">
-                  No matching media assets yet.
+                  {tr ? "Eşleşen medya bulunamadı." : "No matching media assets yet."}
                 </div>
               ) : null}
 

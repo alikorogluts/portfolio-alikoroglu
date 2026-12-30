@@ -42,13 +42,9 @@ export function AssistantChatWidget({bubble=true,introTr,introEn}:{bubble?:boole
   const greeting = useRef<string | null>(null);
   const brief = useRef<unknown>(null);
   const [summary, setSummary] = useState("");
-  const [turkish, setTurkish] = useState(true);
-  const [usage,setUsage]=useState<{used:number;limit:number}|null>(null);
+  const [turkish, setTurkish] = useState(false);
   const [welcome,setWelcome]=useState(false);
   useEffect(()=>{
-    const tr=navigator.language.toLowerCase().startsWith("tr");
-    setTurkish(tr);
-    conversationLanguage.current=tr?"tr":"en";
     if(!bubble)return;
     try { if(sessionStorage.getItem("assistant-greeted"))return; } catch {}
     const timer=window.setTimeout(()=>{
@@ -118,7 +114,7 @@ export function AssistantChatWidget({bubble=true,introTr,introEn}:{bubble?:boole
     brief.current = null;
     setSummary("");
     conversationLanguage.current = undefined;
-    setTurkish(navigator.language.toLowerCase().startsWith("tr"));
+    setTurkish(false);
     evidence.current = [];
     previousPrivateIndex.current = null;
     setMessages([]);
@@ -164,7 +160,6 @@ export function AssistantChatWidget({bubble=true,introTr,introEn}:{bubble?:boole
         return;
       }
       setRemaining(false);
-      if(Number.isInteger(data.usage?.used) && Number.isInteger(data.usage?.limit))setUsage(data.usage);
       if (data.note || data.greeting) {
         conversationLanguage.current = "tr";
         setTurkish(true);
@@ -188,12 +183,7 @@ export function AssistantChatWidget({bubble=true,introTr,introEn}:{bubble?:boole
       const answer = createMessage("assistant", data.answer, privateTurn || data.private === true);
       answer.tr = tr;
       if (!answer.private) {
-        answer.source=data.source;
-        answer.reason=data.reason;
         answer.alternatives=data.alternatives;
-        answer.tokens=data.tokens;
-        answer.modelUsage=data.modelUsage;
-        answer.modelLimit=data.modelLimit;
       }
       if (data.private && typeof data.note === "string") answer.note = data.note;
       if (typeof data.project === "string") {
@@ -260,7 +250,7 @@ export function AssistantChatWidget({bubble=true,introTr,introEn}:{bubble?:boole
       onSuggestion={question => { void submitQuestion(question); }} onClose={close} onReset={reset}
       onPanelKeyDown={onPanelKeyDown} leadOpen={leadOpen} setLeadOpen={setLeadOpen}
       onLeadSubmit={submitLead} isSaving={isSaving} leadError={leadError} sent={sent}
-      usage={usage} summary={summary} turkish={turkish} publicTurn={publicTurn} limitReached={remaining}
+      summary={summary} turkish={turkish} publicTurn={publicTurn} limitReached={remaining}
     />}
     {welcome && !hint && !dismissed && !isOpen && <div className="fixed bottom-24 right-5 z-[79] flex w-[min(310px,calc(100vw-2.5rem))] items-start rounded-2xl border border-foreground/15 bg-card p-2 text-foreground shadow-xl sm:right-6">
       <button type="button" className="flex-1 p-2 text-left text-sm leading-5" onClick={()=>openProject("")}>
