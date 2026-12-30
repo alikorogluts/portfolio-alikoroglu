@@ -107,7 +107,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         <SectionCard>
           <h2 className="mb-5 text-lg font-medium">{tr ? "Ziyaretçi ölçümleri" : "Analytics"}</h2>
           <div className="grid gap-4 md:grid-cols-3">
-            <Toggle name="analyticsEnabled" label={tr ? "Analizi etkinleştir" : "Enable analytics"} checked={settings?.analyticsEnabled ?? false} description={tr ? "Ziyaretçi ölçümünü etkinleştirir." : "Enable visitor measurement."} />
+            <Toggle name="analyticsEnabled" label={tr ? "Analizi etkinleştir" : "Enable analytics"} checked={settings?.analyticsEnabled ?? false} description={tr ? "Ziyaret, proje görüntüleme, yanıtsız konu ve sohbet dönüşümlerini ölçer. Sohbet metni kaydedilmez." : "Measure visits, project views, missed topics and chat conversions without recording transcripts."} />
             <Field name="analyticsProvider" label={tr ? "Analiz servisi" : "Analytics provider"} value={settings?.analyticsProvider ?? ""} placeholder="google" description={tr ? "Desteklenen servisler Google Analytics, Plausible ve Umami" : "Supported: Google Analytics, Plausible, Umami"} />
             <Field name="analyticsId" label={tr ? "Analiz kimliği" : "Analytics ID"} value={settings?.analyticsId ?? ""} placeholder="G-XXXXXXXXXX" description={tr ? "Servisinizin sağladığı kimlik veya site anahtarı." : "ID or site key supplied by the provider."} />
           </div>

@@ -1,10 +1,21 @@
 "use client";
+import Link from "next/link";
+import { subjects } from "@/lib/ai/insights";
 import { useState } from "react";
 import type { UsageDay } from "@/lib/ai/history";
 import { useAdminTr } from "../language";
-export function UsageChart({ days }: { days: UsageDay[] }) {
+export function UsageChart({
+  days,
+  owner,
+}: {
+  days: UsageDay[];
+  owner: boolean;
+}) {
   const tr = useAdminTr();
   const labels = {
+    visits: tr ? "Ziyaretçi ağları" : "Visitor networks",
+    views: tr ? "Proje görüntülemeleri" : "Project views",
+    unanswered: tr ? "Yanıtsız ve yedek yanıtlar" : "Unanswered & fallback",
     request: tr ? "Mesajlar" : "Messages",
     gemini: tr ? "Gemini istekleri" : "Gemini requests",
     tokens: tr ? "Token" : "Tokens",
@@ -15,6 +26,15 @@ export function UsageChart({ days }: { days: UsageDay[] }) {
   const [period, setPeriod] = useState(7);
   const [active, select] = useState("");
   const series = days.slice(-period);
+  function totals(key: "projects" | "missed") {
+    const result = new Map<string, number>();
+    for (const d of series)
+      for (const [name, count] of Object.entries(d[key]))
+        result.set(name, (result.get(name) ?? 0) + count);
+    return Array.from(result).sort((a, b) => b[1] - a[1]);
+  }
+  const projects = totals("projects"),
+    missed = totals("missed");
   const selected =
     series.find((d) => d.day === active) ?? series[series.length - 1];
   const max = Math.max(1, ...series.map((d) => d[metric]));
@@ -104,6 +124,98 @@ export function UsageChart({ days }: { days: UsageDay[] }) {
           ? "Kayıt bulunmayan günler sıfır gösterilir."
           : "Days without recorded data appear as zero."}
       </p>
+      <div className="mt-6 grid gap-6 md:grid-cols-2">
+        <div>
+          <h3>
+            {tr ? "Proje görüntülemeleri" : "Project views"} · {period}
+            {tr ? " gün" : "d"}
+          </h3>
+          <p className="my-2 text-xs text-slate-400">
+            {tr
+              ? "Proje başına her ağ günde bir kez sayılır."
+              : "Each network counts once per project per day."}
+          </p>
+          {!projects.length && (
+            <p className="text-slate-400">
+              {tr ? "Henüz veri yok" : "No data yet"}
+            </p>
+          )}
+          {projects.map(([name, n]) => (
+            <button
+              type="button"
+              key={name}
+              className="block w-full py-1 text-left"
+              onClick={() => setMetric("views")}
+            >
+              <span className="flex justify-between gap-2">
+                {name}
+                <span>{n}</span>
+              </span>
+              <span
+                className="my-1 block h-1.5 rounded bg-teal-300/70"
+                style={{ width: (n / projects[0][1]) * 100 + "%" }}
+              />
+            </button>
+          ))}
+        </div>
+        <div>
+          <h3>
+            {tr ? "Yanıtsız ve yedek yanıtlar" : "Unanswered & fallback"} ·{" "}
+            {period}
+            {tr ? " gün" : "d"}
+          </h3>
+          <p className="my-2 text-xs text-slate-400">
+            {tr
+              ? "Konu ve neden sayılır. Mesaj metni kaydedilmez."
+              : "Counts by topic and cause. No message text stored."}
+          </p>
+          {!missed.length && (
+            <p className="text-slate-400">{tr ? "Kayıt yok" : "No records"}</p>
+          )}
+          {missed.map(([key, n]) => {
+            const [topic, reason] = key.split(":");
+            const item =
+              subjects[topic as keyof typeof subjects] ?? subjects.other;
+            const cause =
+              reason === "error"
+                ? tr
+                  ? "Model hatası"
+                  : "Model error"
+                : reason === "limit"
+                  ? tr
+                    ? "Kota"
+                    : "Limit"
+                  : reason === "filtered"
+                    ? tr
+                      ? "Filtre"
+                      : "Filtered"
+                    : tr
+                      ? "Eşleşmedi"
+                      : "No match";
+            return (
+              <div
+                key={key}
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 py-2"
+              >
+                <span>
+                  {item[tr ? 1 : 0]} · {cause} · {n}
+                </span>
+                {owner && item[2] && (
+                  <Link
+                    href={
+                      "/admin/assistant/settings?topic=" +
+                      encodeURIComponent(topic)
+                    }
+                    className="text-teal-200"
+                  >
+                    {tr ? "Kural ekle" : "Add rule"} →
+                  </Link>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </section>
   );
 }

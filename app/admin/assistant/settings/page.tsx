@@ -7,6 +7,9 @@ import { options, readReplies } from "@/lib/ai/options";
 import { dailyLimit } from "@/lib/ai/assistant-control";
 import { encryptTwoFactorSecret } from "@/lib/two-factor";
 import { AdminShell } from "../../admin-shell";
+import { ConfirmSubmitButton } from "../../form-controls";
+import { ChatLab } from "./ChatLab";
+import { subjects } from "@/lib/ai/insights";
 import { PolicyEditor } from "./PolicyEditor";
 import { encodePolicy, policySchema } from "@/lib/ai/routing";
 import { z } from "zod";
@@ -54,12 +57,55 @@ async function save(form: FormData) {
     lines.some((s) => s.length > 500)
   )
     redirect(path + "?state=invalid");
+  const current = await options();
+  if (current.revision !== revision) redirect(path + "?state=conflict");
   const replies =
     messages === undefined
-      ? (await options()).replies
+      ? current.replies
       : lines.length
         ? encryptTwoFactorSecret("assistant:" + JSON.stringify(lines))
         : null;
+  await writeVersion(user.id, current, { daily, rpm, visitor, rules, replies });
+}
+async function restore(form: FormData) {
+  "use server";
+  const user = await owner();
+  const current = await options();
+  if (String(current.revision) !== form.get("revision"))
+    redirect(path + "?state=conflict");
+  const entry = await prisma.adminAuditLog.findFirst({
+    where: {
+      id: String(form.get("entry")),
+      entityType: "AssistantOptions",
+      entityId: "1",
+      action: "UPDATE",
+    },
+    select: { beforeJson: true },
+  });
+  const previous = policySchema.safeParse(entry?.beforeJson);
+  if (!previous.success) redirect(path + "?state=invalid");
+  await writeVersion(
+    user.id,
+    current,
+    {
+      daily: current.daily,
+      rpm: current.rpm,
+      visitor: current.visitor,
+      rules: encodePolicy(previous.data),
+      replies: current.replies,
+    },
+    true,
+  );
+}
+type Config = Awaited<ReturnType<typeof options>>;
+async function writeVersion(
+  userId: string,
+  current: Config,
+  values: Pick<Config, "daily" | "rpm" | "visitor" | "rules" | "replies">,
+  restoring = false,
+) {
+  const revision = current.revision;
+  const { daily, rpm, visitor, rules, replies } = values;
   const changed = await prisma.$transaction(async (tx) => {
     const updated =
       revision === 0
@@ -72,11 +118,16 @@ async function save(form: FormData) {
     if (updated)
       await tx.adminAuditLog.create({
         data: {
-          userId: user.id,
+          userId,
+          beforeJson: current.policy,
+          afterJson: { revision: revision + 1, restoring },
           action: "UPDATE",
           entityType: "AssistantOptions",
           entityId: "1",
-          summary: "Asistan ayarları güncellendi · Sürüm " + (revision + 1),
+          summary:
+            (restoring ? "Rules restored" : "Assistant updated") +
+            " · v" +
+            (revision + 1),
         },
       });
     return updated;
@@ -89,7 +140,7 @@ const field =
 export default async function Settings({
   searchParams,
 }: {
-  searchParams: Promise<{ state?: string }>;
+  searchParams: Promise<{ state?: string; topic?: string }>;
 }) {
   const tr = await adminTr();
 
@@ -102,7 +153,24 @@ export default async function Settings({
   } catch {
     unreadable = true;
   }
-  const { state } = await searchParams;
+  const { state, topic } = await searchParams;
+  const list = await prisma.adminAuditLog.findMany({
+    where: { entityType: "AssistantOptions", entityId: "1" },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      beforeJson: true,
+      summary: true,
+      createdAt: true,
+      user: { select: { email: true } },
+    },
+    take: 30,
+  });
+  const suggested =
+    topic && Object.hasOwn(subjects, topic)
+      ? subjects[topic as keyof typeof subjects][tr ? 2 : 3]
+      : "";
+
   return (
     <AdminShell
       title={tr ? "Asistan ayarları" : "Assistant settings"}
@@ -112,6 +180,115 @@ export default async function Settings({
           : "Only the site owner can change these settings. Privacy and access checks always apply."
       }
     >
+      <ChatLab />
+      <details className="mb-5 max-w-5xl rounded-xl border border-white/10 p-4 text-sm">
+        <summary className="cursor-pointer text-teal-200">
+          {tr ? "Kural geçmişi" : "Rule history"} · v{config.revision}
+        </summary>
+        <p className="my-3 text-slate-400">
+          {tr
+            ? "Son 30 değişiklik. Geri alma yalnızca kaydedilmiş kuralları ve yanıt tercihlerini etkiler. Limitler ve özel mesajlar korunur."
+            : "Last 30 changes. Restore rolls back saved rules and response preferences only. Limits and private replies stay unchanged."}
+        </p>
+        {!list.length && <p>{tr ? "Değişiklik yok" : "No changes yet"}</p>}
+        {list.map((entry) => {
+          const before = policySchema.safeParse(entry.beforeJson);
+          return (
+            <div className="border-t border-white/10 py-3" key={entry.id}>
+              <p>
+                {entry.createdAt.toLocaleString(tr ? "tr-TR" : "en-US", {
+                  timeZone: "Europe/Istanbul",
+                })}{" "}
+                · {entry.user?.email} · {entry.summary.match(/v\d+$/)?.[0]}
+              </p>
+              {before.success ? (
+                <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+                  <details className="min-w-0 flex-1">
+                    <summary className="cursor-pointer">
+                      {tr ? "Önceki ayarlar" : "Previous settings"} ·{" "}
+                      {before.data.routes.length} {tr ? "kural" : "rules"}
+                    </summary>
+                    <div className="mt-2 max-h-72 space-y-2 overflow-auto rounded-lg bg-black/20 p-3">
+                      <p>
+                        {before.data.mode === "site"
+                          ? tr
+                            ? "Site"
+                            : "Site only"
+                          : "Gemini"}{" "}
+                        · {before.data.cacheMinutes}{" "}
+                        {tr ? "dk önbellek" : "min cache"}
+                      </p>
+                      {before.data.routes.map((r, i) => (
+                        <p key={i} className="border-t border-white/10 pt-2">
+                          <strong>{r.trigger}</strong> ·{" "}
+                          {r.match === "phrase"
+                            ? tr
+                              ? "İçerir"
+                              : "Contains"
+                            : tr
+                              ? "Tam"
+                              : "Exact"}{" "}
+                          →{" "}
+                          {
+                            {
+                              offer: tr ? "İş teklifi" : "Job offer",
+                              block: tr ? "Engelle" : "Block",
+                              reply: tr ? "Yanıt" : "Reply",
+                              gemini: "Gemini",
+                            }[r.action]
+                          }{" "}
+                          {r.value}
+                        </p>
+                      ))}
+                      {before.data.blocked && (
+                        <p>
+                          {tr ? "Engel listesi" : "Blocked terms"} ·{" "}
+                          {before.data.blocked}
+                        </p>
+                      )}
+                      <details>
+                        <summary>{tr ? "Tüm alanlar" : "All fields"}</summary>
+                        <pre className="whitespace-pre-wrap break-all text-xs">
+                          {JSON.stringify(before.data, null, 2)}
+                        </pre>
+                      </details>
+                    </div>
+                  </details>
+                  <form action={restore}>
+                    <input type="hidden" name="entry" value={entry.id} />
+                    <input
+                      type="hidden"
+                      name="revision"
+                      value={config.revision}
+                    />
+                    <ConfirmSubmitButton
+                      title={
+                        tr
+                          ? "Önceki kurallar geri yüklensin mi?"
+                          : "Restore previous rules?"
+                      }
+                      description={
+                        tr
+                          ? "Kaydedilmemiş değişiklikler kaybolacak."
+                          : "Unsaved edits will be lost."
+                      }
+                      confirmLabel={tr ? "Geri yükle" : "Restore"}
+                    >
+                      {tr ? "Geri yükle" : "Restore"}
+                    </ConfirmSubmitButton>
+                  </form>
+                </div>
+              ) : (
+                <p className="text-slate-400">
+                  {tr
+                    ? "Eski kayıt, kopya yok"
+                    : "Legacy entry without a snapshot"}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </details>
       <form
         action={save}
         key={config.revision}
@@ -133,7 +310,7 @@ export default async function Settings({
                   : "Check rules, limits and private reply count."}
           </p>
         )}
-        <PolicyEditor initial={config.policy}>
+        <PolicyEditor initial={config.policy} suggested={suggested}>
           <section className="rounded-xl border border-white/10 p-5">
             <h2 className="mb-4 text-base font-medium">
               {tr ? "Gemini sınırları" : "Gemini limits"}

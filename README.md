@@ -153,6 +153,21 @@ The admin area opens in English. Choose **Türkçe** on the login screen or dash
 - **Activity log** lists admin sign-ins by account, Istanbul time and outcome, including two-factor challenges and failures. Only admins and owners can view these events. No visitor chat transcript is collected.
 - **Assistant settings → Edit built-in questions** lets owners find a question and create or reopen its exact-match override. Select an action, test the match and save. Remove the override and save to restore automatic routing. Saving checks the settings revision to prevent stale updates and invalidates prior cached replies.
 
+### Reviewing leads and improving answers
+
+| Where | What to do |
+| --- | --- |
+| Assistant & leads | Filter consented leads by type and status. Move a lead from New to In discussion, Agreed or Declined. Admins and owners can update the status. Stale versions are rejected and each transition is audited. |
+| Usage history | Switch between 7, 30 and 90 days. Review visitor networks, project views, model errors, cache hits and missed topics. Click **Add rule** to prepare a suggested phrase for review. Nothing is published until the owner saves it. |
+| Assistant settings → Test assistant | As an owner, try a sample or enter a conversation using the saved policy. **Bypass cache** requests a fresh response for eligible questions. Live tests consume normal quotas. Only authenticated owners receive diagnostics. |
+| Assistant settings → Rule history | Inspect the previous policy for the last 30 changes and restore it as a new revision. Quotas and private replies are preserved. Older audit entries without snapshots cannot be restored. |
+
+The reference checks look for expected words in actual Gemini replies. Compare the answer to the published project or work history before judging factual accuracy. A match is a relevance signal only. Cached, filtered and local replies are excluded from the Gemini sample score.
+
+**Measurement.** Enable analytics in Site settings to collect visitor and project statistics, topic counts and conversions. Do Not Track and Global Privacy Control are respected. A project must be at least 15% visible for one second. Counts are deduplicated per network, project and Pacific calendar day. Shared networks may undercount. Unanswered messages are reduced to predefined topics and causes. No raw question is saved. A pseudonymous session marker lasts 30 days. Conversion is the share of measured chat sessions started in the last 30 days that led to a consented hiring or collaboration request. Deleted requests, private turns and owner previews are excluded. There is no historical backfill.
+
+**Storage test.** With a configured PostgreSQL test database, run `node --env-file=.env --import tsx scripts/verify-rule-storage.mjs`. It checks writes, readback, stale revision rejection and restoration inside a rollback-only transaction. The normal build and CI do not run this integration test.
+
 ## Admin access
 
 The dashboard adapts to the signed-in user. Editors and viewers see project counts and content shortcuts. Only administrators and owners receive contact data, lead summaries and security activity.

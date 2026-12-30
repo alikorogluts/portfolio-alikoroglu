@@ -21,9 +21,11 @@ const title = "font-medium text-base text-white";
 const hint = "text-sm leading-6 text-slate-400";
 export function PolicyEditor({
   initial,
+  suggested,
   children,
 }: {
   initial: Policy;
+  suggested: string;
   children: React.ReactNode;
 }) {
   const tr = useAdminTr();
@@ -44,7 +46,7 @@ export function PolicyEditor({
     media: tr ? "Medya filtresi" : "Media filter",
   };
   const [p, set] = useState(initial);
-  const [sample, test] = useState("");
+  const [sample, test] = useState(suggested);
   const patch = (changes: Partial<Policy>) => set({ ...p, ...changes });
   const update = (i: number, change: Partial<Rule>) =>
     patch({
@@ -70,6 +72,47 @@ export function PolicyEditor({
   return (
     <>
       <input name="policy" type="hidden" value={JSON.stringify(p)} />
+      {suggested && (
+        <div className={box}>
+          <p>
+            {tr
+              ? "Yanıtsız konu için örnek ifade"
+              : "Suggested phrase for unanswered topic"}{" "}
+            · {suggested}
+          </p>
+          <button
+            type="button"
+            className="rounded-lg bg-teal-200 px-3 py-2 text-black"
+            onClick={() => {
+              let i = p.routes.findIndex(
+                (r) =>
+                  r.match === "phrase" &&
+                  normalize(r.trigger) === normalize(suggested),
+              );
+              if (i < 0) {
+                if (p.routes.length >= 50) return;
+                i = p.routes.length;
+                patch({
+                  routes: [
+                    ...p.routes,
+                    {
+                      trigger: suggested,
+                      match: "phrase",
+                      action: "offer",
+                      value: "",
+                    },
+                  ],
+                });
+              }
+              requestAnimationFrame(
+                () => document.getElementById("rule-" + i)?.focus(),
+              );
+            }}
+          >
+            {tr ? "Kuralı hazırla" : "Prepare rule"}
+          </button>
+        </div>
+      )}
       <section className={box}>
         <h2 className={title}>
           {tr ? "Yanıt tercihleri" : "Response preferences"}

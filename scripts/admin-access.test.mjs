@@ -243,3 +243,30 @@ test("owner provisioning rejects ownership grants and stores a hash for new memb
     ["audit", "CREATE"],
   ]);
 });
+
+test("lead stages require inbox access and reject stale forms",async()=>{
+ const {setStage}=load("../app/admin/assistant/actions.ts");
+ const id="ab324aac-60d2-4f49-be93-a78101870001";
+ const submit=(stage,version="")=>setStage(form({stage,version,id}));
+ await assert.rejects(submit("won"),denied);
+ session.user.role="EDITOR";
+ await assert.rejects(submit("won"),denied);
+ session.user.role="ADMIN";
+ db.$queryRaw=async()=>[{id}];
+ db.adminAuditLog.findFirst=async()=>({id:"v2",afterJson:"contacted"});
+ await assert.rejects(submit("won","v1"),/conflict/);
+ await submit("invalid","v2");
+ assert.deepEqual(events,[]);
+ await submit("won","v2");
+ assert.deepEqual(events,[["audit","UPDATE"]]);
+});
+
+test("visitor and non-owner requests cannot enable test diagnostics",async()=>{
+ process.env.ASSISTANT_ENABLED="true";
+ const post=load("../app/api/assistant/route.ts").POST;
+ const send=()=>post(new Request("https://example.com/api/assistant",{method:"POST",headers:{"x-assistant-preview":"fresh"},body:JSON.stringify({question:"Who is Ali?",sessionId:"1234567890abcdef"})}));
+ session.user.role="ADMIN";
+ assert.equal((await send()).status,403);
+ session=null;
+ assert.equal((await send()).status,403);
+});

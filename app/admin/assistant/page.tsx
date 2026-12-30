@@ -1,7 +1,8 @@
 import { UsageChart } from "./UsageChart";
-import { usageHistory } from "@/lib/ai/usage";
-import {adminTr} from "@/app/admin/locale";
-import {can} from "@/lib/admin-access";
+import { getSiteSettings } from "@/lib/portfolio-data";
+import { usageHistory, conversions } from "@/lib/ai/usage";
+import { adminTr } from "@/app/admin/locale";
+import { can } from "@/lib/admin-access";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { weeklyReport } from "@/lib/weekly";
@@ -12,10 +13,13 @@ import { UsageRefresh } from "./UsageRefresh";
 import { dailyStats } from "@/lib/ai/usage";
 import { SectionCard } from "../admin-ui";
 import { AdminShell } from "../admin-shell";
-import { deleteAssistantLead } from "./actions";
+import { stages, stageOf } from "@/lib/ai/insights";
+import { deleteAssistantLead, setStage } from "./actions";
 import { ConfirmSubmitButton } from "../form-controls";
 
 type Lead = {
+  stage: string | null;
+  version: string | null;
   id: string;
   name: string;
   email: string;
@@ -29,9 +33,14 @@ export const dynamic = "force-dynamic";
 export default async function AssistantLeadsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; kind?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    kind?: string;
+    stage?: string;
+    conflict?: string;
+  }>;
 }) {
- const tr=await adminTr();
+  const tr = await adminTr();
 
   const params = await searchParams;
   const user = await requireAdmin("inbox.manage");
@@ -46,7 +55,9 @@ export default async function AssistantLeadsPage({
     visitor = 0;
   try {
     leads = await prisma.$queryRaw<Lead[]>`
-      SELECT "id","name","email","note","topics","tone","turnCount","createdAt" FROM "AssistantLead"
+      SELECT l.id,l.name,l.email,l.note,l.topics,l.tone,l."turnCount",l."createdAt",s.id AS version, s."afterJson" #>> '{}' AS stage FROM "AssistantLead" l
+      LEFT JOIN LATERAL (SELECT id,"afterJson" FROM "AdminAuditLog"
+        WHERE "entityType"='LeadStage' AND "entityId"=l.id ORDER BY "createdAt" DESC,id DESC LIMIT 1) s ON TRUE
       WHERE "createdAt" >= NOW() - INTERVAL '30 days' ORDER BY "createdAt" DESC LIMIT 900`;
     stats = await dailyStats();
     report = await weeklyReport().catch(() => undefined);
@@ -58,13 +69,25 @@ export default async function AssistantLeadsPage({
     ready = false;
   }
 
-  const days = await usageHistory().catch(()=>null);
+  const [days, funnel, settings] = await Promise.all([
+    usageHistory().catch(() => null),
+    conversions().catch(() => null),
+    getSiteSettings(),
+  ]);
+  const samples = (stats["probe-hit"] ?? 0) + (stats["probe-miss"] ?? 0);
+  const ratio = funnel?.chats
+    ? new Intl.NumberFormat(tr ? "tr-TR" : "en-US", {
+        style: "percent",
+        maximumFractionDigits: 1,
+      }).format(funnel.jobs / funnel.chats)
+    : "—";
   const query = String(params.q || "")
     .trim()
     .toLocaleLowerCase("tr");
   const job = (l: Lead) => l.topics.includes("Hiring / collaboration");
   const matches = leads.filter(
     (l) =>
+      (!params.stage || stageOf(l.stage) === params.stage) &&
       (params.kind !== "job" || job(l)) &&
       [l.name, l.email, l.note].some(
         (s) => s?.toLocaleLowerCase("tr").includes(query),
@@ -78,25 +101,34 @@ export default async function AssistantLeadsPage({
     "mail-error",
   ].reduce((n, k) => n + (stats[k] || 0), 0);
   const tiles = [
-    [(tr ? "Mesaj" : "Messages"), stats.request ?? 0],
+    [tr ? "Mesaj" : "Messages", stats.request ?? 0],
     ["Gemini", used + " / " + cap],
-    [(tr ? "Önbellek" : "Cache hits"), stats.cache ?? 0],
-    ["Token", (stats.tokens ?? 0).toLocaleString(tr?"tr-TR":"en-US")],
+    [tr ? "Önbellek" : "Cache hits", stats.cache ?? 0],
+    ["Token", (stats.tokens ?? 0).toLocaleString(tr ? "tr-TR" : "en-US")],
   ];
+  const stageOptions = Object.entries(stages).map(([k, v]) => (
+    <option key={k} value={k}>
+      {v[tr ? 1 : 0]}
+    </option>
+  ));
   const caption: Record<string, string> = {
-    "Hiring / collaboration": (tr ? "İş fırsatı" : "Job opportunity"),
-    Projects: (tr ? "Projeler" : "Projects"),
-    "Technical skills": (tr ? "Teknik beceriler" : "Technical skills"),
-    Portfolio: (tr ? "Portfolyo" : "Portfolio"),
-    Contact: (tr ? "İletişim" : "Contact"),
+    "Hiring / collaboration": tr ? "İş fırsatı" : "Job opportunity",
+    Projects: tr ? "Projeler" : "Projects",
+    "Technical skills": tr ? "Teknik beceriler" : "Technical skills",
+    Portfolio: tr ? "Portfolyo" : "Portfolio",
+    Contact: tr ? "İletişim" : "Contact",
   };
   return (
     <AdminShell
       title={tr ? "Asistan ve talepler" : "Assistant & leads"}
-      description={tr ? "Bugünkü kullanım ve son 30 günde onaylanan iletişim talepleri." : "Today’s usage and contact requests submitted in the last 30 days."}
+      description={
+        tr
+          ? "Bugünkü kullanım ve son 30 günde onaylanan iletişim talepleri."
+          : "Today’s usage and contact requests submitted in the last 30 days."
+      }
     >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm">
-        {can(user.role,"assistant.configure") && (
+        {can(user.role, "assistant.configure") && (
           <Link
             className="rounded-lg bg-teal-200 px-4 py-2 font-medium text-slate-950"
             href="/admin/assistant/settings"
@@ -105,10 +137,11 @@ export default async function AssistantLeadsPage({
           </Link>
         )}
         <span className="text-slate-400">
-          {new Date().toLocaleTimeString(tr?"tr-TR":"en-US", {
+          {new Date().toLocaleTimeString(tr ? "tr-TR" : "en-US", {
             timeZone: "Europe/Istanbul",
           })}{" "}
-          {tr ? "· Dakikada bir güncellenir ·" : "· Refreshes every minute ·"} <UsageRefresh />
+          {tr ? "· Dakikada bir güncellenir ·" : "· Refreshes every minute ·"}{" "}
+          <UsageRefresh />
         </span>
       </div>
       {!ready && (
@@ -116,7 +149,9 @@ export default async function AssistantLeadsPage({
           role="alert"
           className="mb-4 rounded-xl bg-amber-200/10 p-4 text-amber-200"
         >
-          {tr ? "Bazı veriler alınamadı. Veritabanı bağlantısını kontrol edin." : "Some data is unavailable. Check the database connection."}
+          {tr
+            ? "Bazı veriler alınamadı. Veritabanı bağlantısını kontrol edin."
+            : "Some data is unavailable. Check the database connection."}
         </p>
       )}
       {ready && (
@@ -138,51 +173,144 @@ export default async function AssistantLeadsPage({
           <div className="flex flex-wrap justify-between gap-2 text-sm text-slate-400">
             <span>
               {mode === "site"
-                ? (tr ? "Yalnızca site" : "Site only")
+                ? tr
+                  ? "Yalnızca site"
+                  : "Site only"
                 : process.env.GEMINI_API_KEY?.trim()
-                  ? Math.max(0, cap - used) + " " + (tr ? "sorgu kaldı" : "requests remaining")
-                  : (tr ? "Gemini anahtarı eksik" : "Gemini key missing")}{" "}
-              {tr ? "· Pasifik saatine göre günlük" : "· Daily reset at midnight Pacific time"}
+                  ? Math.max(0, cap - used) +
+                    " " +
+                    (tr ? "sorgu kaldı" : "requests remaining")
+                  : tr
+                    ? "Gemini anahtarı eksik"
+                    : "Gemini key missing"}{" "}
+              {tr
+                ? "· Pasifik saatine göre günlük"
+                : "· Daily reset at midnight Pacific time"}
             </span>
             <span
               className={
                 mailErrors || stats.failed ? "text-amber-200" : "text-teal-200"
               }
             >
-              {stats.failed || 0} {tr ? "model hatası ·" : "model errors ·"} {mailErrors} {tr?"e-posta hatası":"email errors"}
+              {stats.failed || 0} {tr ? "model hatası ·" : "model errors ·"}{" "}
+              {mailErrors} {tr ? "e-posta hatası" : "email errors"}
             </span>
           </div>
-          {days ? <UsageChart days={days}/> : <p>{tr?"Geçmiş alınamadı":"History unavailable"}</p>}
+          {samples > 0 && (
+            <p className="mt-3 text-sm text-slate-300">
+              {tr
+                ? "Bugün örnek sorularda beklenen terimi içeren Gemini yanıtları"
+                : "Gemini sample replies containing an expected term today"}{" "}
+              · {stats["probe-hit"] ?? 0}/{samples}
+            </p>
+          )}
+          {!settings.analyticsEnabled && (
+            <Link
+              href="/admin/settings"
+              className="mt-4 block text-sm text-amber-200"
+            >
+              {tr
+                ? "Ziyaret, konuşma ve konu ölçümü kapalı. Site ayarlarına git"
+                : "Visitor, chat and topic analytics are off. Open site settings"}{" "}
+              →
+            </Link>
+          )}
+          {funnel ? (
+            <section className="mt-5 rounded-xl border border-teal-200/15 bg-teal-300/[.035] p-4">
+              <h2 className="text-sm font-medium text-teal-200">
+                {tr
+                  ? "Sohbetten iş teklifine · Son 30 gün"
+                  : "Chat to job offer · Last 30 days"}
+              </h2>
+              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {[
+                  [tr ? "Sohbet" : "Chats", funnel.chats],
+                  [tr ? "Onaylı talep" : "Consented leads", funnel.leads],
+                  [tr ? "İş teklifi" : "Job offers", funnel.jobs],
+                  [tr ? "Dönüşüm" : "Conversion", ratio],
+                ].map(([label, n]) => (
+                  <div key={label}>
+                    <p className="text-xs text-slate-400">{label}</p>
+                    <p className="mt-1 text-xl tabular-nums">{n}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-slate-400">
+                {tr
+                  ? "Ölçülen tekil sohbetlerden onaylı iş teklifine dönüşenlerin oranı. Silinen talepler hariç."
+                  : "Share of measured chat sessions with a consented job offer. Deleted leads are excluded."}
+              </p>
+            </section>
+          ) : (
+            <p>
+              {tr
+                ? "Dönüşüm verisi alınamadı."
+                : "Conversion data unavailable."}
+            </p>
+          )}
+          {days ? (
+            <UsageChart
+              days={days}
+              owner={can(user.role, "assistant.configure")}
+            />
+          ) : (
+            <p>{tr ? "Geçmiş alınamadı" : "History unavailable"}</p>
+          )}
           <details className="mt-4 border-t border-white/10 pt-4 text-sm">
-            <summary>{tr ? "Kullanım ve hata ayrıntıları" : "Usage and error details"}</summary>
+            <summary>
+              {tr ? "Kullanım ve hata ayrıntıları" : "Usage and error details"}
+            </summary>
             <div className="mt-4 grid gap-4 leading-7 text-slate-300 md:grid-cols-2">
               <div>
-                <h3 className="font-medium text-white">{tr ? "Mesajların dağılımı" : "Message breakdown"}</h3>
+                <h3 className="font-medium text-white">
+                  {tr ? "Mesajların dağılımı" : "Message breakdown"}
+                </h3>
                 <p>
-                  {tr ? "Gemini yanıtı" : "Gemini replies"} {stats.success || 0} {tr ? "· Filtrelenen" : "· Filtered"}{" "}
-                  {stats.filtered || 0}
+                  {tr ? "Gemini yanıtı" : "Gemini replies"} {stats.success || 0}{" "}
+                  {tr ? "· Filtrelenen" : "· Filtered"} {stats.filtered || 0}
                 </p>
                 <p>
-                  {tr ? "Karşılama ve kısa yanıt" : "Greetings and short replies"} {stats.greeting || 0} {tr ? "· Site" : "· Site"}{" "}
+                  {tr
+                    ? "Karşılama ve kısa yanıt"
+                    : "Greetings and short replies"}{" "}
+                  {stats.greeting || 0} {tr ? "· Site" : "· Site"}{" "}
                   {stats.navigation || 0}
                 </p>
                 <p>
-                  {tr ? "Özel kural yanıtı" : "Custom replies"} {stats.custom || 0} {tr ? "· Teklif" : "· Proposals"}{" "}
-                  {stats.sales || 0} {tr ? "· Yönlendirme" : "· Redirects"} {stats.redirect || 0}
+                  {tr ? "Özel kural yanıtı" : "Custom replies"}{" "}
+                  {stats.custom || 0} {tr ? "· Teklif" : "· Proposals"}{" "}
+                  {stats.sales || 0} {tr ? "· Yönlendirme" : "· Redirects"}{" "}
+                  {stats.redirect || 0}
                 </p>
-                <p>{tr ? "Özel mesajlar yalnızca toplam mesaj sayısında görünür." : "Private messages count only toward the message total."}</p>
+                <p>
+                  {tr
+                    ? "Özel mesajlar yalnızca toplam mesaj sayısında görünür."
+                    : "Private messages count only toward the message total."}
+                </p>
               </div>
               <div>
-                <h3 className="font-medium text-white">{tr ? "Sorgu sınırları" : "Request limits"}</h3>
+                <h3 className="font-medium text-white">
+                  {tr ? "Sorgu sınırları" : "Request limits"}
+                </h3>
                 <p>
-                  {tr ? "Dakikada" : "Per minute"} {rpm} {tr ? "· Ziyaretçi ağı başına günde" : "· Per visitor network per day"} {visitor}
+                  {tr ? "Dakikada" : "Per minute"} {rpm}{" "}
+                  {tr
+                    ? "· Ziyaretçi ağı başına günde"
+                    : "· Per visitor network per day"}{" "}
+                  {visitor}
                 </p>
                 <p>
-                  {tr ? "Engellenen istekler · Dakika" : "Blocked requests · Minute"} {stats.minute || 0} {tr ? "· Ağ" : "· Network"}{" "}
+                  {tr
+                    ? "Engellenen istekler · Dakika"
+                    : "Blocked requests · Minute"}{" "}
+                  {stats.minute || 0} {tr ? "· Ağ" : "· Network"}{" "}
                   {stats.visitor || 0} {tr ? "· Gün" : "· Day"} {stats.day || 0}
                 </p>
                 <p>
-                  {tr ? "Google kota hatası" : "Google quota errors"} {stats["provider-limit"] || 0} {tr ? "· Anahtar eksik" : "· Missing key"} {stats.unconfigured || 0}
+                  {tr ? "Google kota hatası" : "Google quota errors"}{" "}
+                  {stats["provider-limit"] || 0}{" "}
+                  {tr ? "· Anahtar eksik" : "· Missing key"}{" "}
+                  {stats.unconfigured || 0}
                 </p>
               </div>
               <div>
@@ -190,20 +318,28 @@ export default async function AssistantLeadsPage({
                   {tr ? "E-posta ·" : "Email ·"}{" "}
                   {
                     {
-                      disabled: (tr ? "Kapalı" : "Off"),
-                      "missing-address": (tr ? "Adres eksik" : "Missing address"),
-                      "invalid-resend-key": (tr ? "Anahtar geçersiz" : "Invalid key"),
-                      resend: (tr ? "Resend yapılandırıldı" : "Resend configured"),
+                      disabled: tr ? "Kapalı" : "Off",
+                      "missing-address": tr ? "Adres eksik" : "Missing address",
+                      "invalid-resend-key": tr
+                        ? "Anahtar geçersiz"
+                        : "Invalid key",
+                      resend: tr
+                        ? "Resend yapılandırıldı"
+                        : "Resend configured",
                     }[mailStatus()]
                   }
                 </h3>
                 <p>
-                  {tr ? "Servis kabulü" : "Accepted by service"} {stats["mail-ok"] || 0} {tr ? "· Yapılandırma" : "· Configuration"}{" "}
-                  {stats["mail-config"] || 0} {tr ? "· Yetki" : "· Authorization"} {stats["mail-auth"] || 0}
+                  {tr ? "Servis kabulü" : "Accepted by service"}{" "}
+                  {stats["mail-ok"] || 0}{" "}
+                  {tr ? "· Yapılandırma" : "· Configuration"}{" "}
+                  {stats["mail-config"] || 0}{" "}
+                  {tr ? "· Yetki" : "· Authorization"} {stats["mail-auth"] || 0}
                 </p>
                 <p>
-                  {tr ? "Adres" : "Address"} {stats["mail-from"] || 0} {tr ? "· Limit" : "· Limit"}{" "}
-                  {stats["mail-limit"] || 0} {tr ? "· Diğer" : "· Other"} {stats["mail-error"] || 0}
+                  {tr ? "Adres" : "Address"} {stats["mail-from"] || 0}{" "}
+                  {tr ? "· Limit" : "· Limit"} {stats["mail-limit"] || 0}{" "}
+                  {tr ? "· Diğer" : "· Other"} {stats["mail-error"] || 0}
                 </p>
               </div>
               {report && (
@@ -212,10 +348,12 @@ export default async function AssistantLeadsPage({
                     {report.key} {tr ? "haftası · UTC" : "week · UTC"}
                   </h3>
                   <p>
-                    {tr ? "Ziyaretçi ağı" : "Visitor networks"} {report.visits} {tr ? "· Form" : "· Forms"} {report.messages}
+                    {tr ? "Ziyaretçi ağı" : "Visitor networks"} {report.visits}{" "}
+                    {tr ? "· Form" : "· Forms"} {report.messages}
                   </p>
                   <p>
-                    {tr ? "Asistan talebi" : "Assistant leads"} {report.leads} {tr ? "· İş fırsatı" : "· Opportunities"} {report.jobs}
+                    {tr ? "Asistan talebi" : "Assistant leads"} {report.leads}{" "}
+                    {tr ? "· İş fırsatı" : "· Opportunities"} {report.jobs}
                   </p>
                 </div>
               )}
@@ -231,7 +369,9 @@ export default async function AssistantLeadsPage({
           aria-label={tr ? "Talep ara" : "Search requests"}
           name="q"
           defaultValue={params.q}
-          placeholder={tr ? "Ad, e-posta veya not ara" : "Search by name, email or note"}
+          placeholder={
+            tr ? "Ad, e-posta veya not ara" : "Search by name, email or note"
+          }
           className="min-w-0 flex-1 basis-52 rounded-lg border border-white/15 bg-white/5 px-3 py-2.5"
         />
         <select
@@ -241,17 +381,35 @@ export default async function AssistantLeadsPage({
           className="rounded-lg border border-white/15 bg-[#171b22] px-3 py-2"
         >
           <option value="">{tr ? "Tüm talepler" : "All requests"}</option>
-          <option value="job">{tr ? "İş fırsatları" : "Job opportunities"}</option>
+          <option value="job">
+            {tr ? "İş fırsatları" : "Job opportunities"}
+          </option>
+        </select>
+        <select
+          className="rounded-lg border border-white/15 bg-[#171b22] px-3 py-2"
+          name="stage"
+          aria-label={tr ? "Durum" : "Status"}
+          defaultValue={params.stage}
+        >
+          <option value="">{tr ? "Tüm durumlar" : "All statuses"}</option>
+          {stageOptions}
         </select>
         <button className="rounded-lg bg-white px-4 py-2 text-black">
           {tr ? "Filtrele" : "Filter"}
         </button>
-        {(query || params.kind) && (
+        {(query || params.kind || params.stage) && (
           <Link className="p-2 text-teal-200" href="/admin/assistant">
             {tr ? "Temizle" : "Clear"}
           </Link>
         )}
       </form>
+      {params.conflict && (
+        <p role="alert">
+          {tr
+            ? "Talep değişti veya silindi. Güncel kaydı kontrol edin."
+            : "The lead changed or was removed. Check the latest record."}
+        </p>
+      )}
       {ready && !matches.length && (
         <p className="rounded-xl border border-white/10 p-6 text-sm text-slate-400">
           {tr ? "Gösterilecek talep yok." : "No requests to display."}
@@ -269,7 +427,7 @@ export default async function AssistantLeadsPage({
                 <h3 className="font-medium">{l.name}</h3>
                 <p className="mt-1 text-sm text-slate-400">
                   {l.email} ·{" "}
-                  {l.createdAt.toLocaleString(tr?"tr-TR":"en-US", {
+                  {l.createdAt.toLocaleString(tr ? "tr-TR" : "en-US", {
                     timeZone: "Europe/Istanbul",
                   })}
                 </p>
@@ -287,7 +445,11 @@ export default async function AssistantLeadsPage({
                   <input type="hidden" name="id" value={l.id} />
                   <ConfirmSubmitButton
                     title={tr ? "Talep silinsin mi?" : "Delete request?"}
-                    description={tr ? "Bu iletişim kaydı kalıcı olarak silinir." : "This permanently deletes the contact record."}
+                    description={
+                      tr
+                        ? "Bu iletişim kaydı kalıcı olarak silinir."
+                        : "This permanently deletes the contact record."
+                    }
                     confirmLabel={tr ? "Sil" : "Delete"}
                   >
                     {tr ? "Sil" : "Delete"}
@@ -295,6 +457,27 @@ export default async function AssistantLeadsPage({
                 </form>
               </div>
             </div>
+            <form
+              action={setStage}
+              className="my-3 flex flex-wrap items-center gap-3 text-sm"
+            >
+              <input type="hidden" name="id" value={l.id} />
+              <input type="hidden" name="version" value={l.version ?? ""} />
+              <label>
+                {tr ? "Durum" : "Status"}{" "}
+                <select
+                  key={l.version}
+                  name="stage"
+                  defaultValue={stageOf(l.stage)}
+                  className="ml-2 rounded-lg border border-white/15 bg-[#171b22] p-2"
+                >
+                  {stageOptions}
+                </select>
+              </label>
+              <button className="rounded-lg bg-teal-300/10 px-3 py-2 text-teal-200">
+                {tr ? "Durumu kaydet" : "Save status"}
+              </button>
+            </form>
             {l.note && (
               <p className="my-4 whitespace-pre-wrap text-sm leading-6 text-slate-200">
                 {l.note}
@@ -304,10 +487,16 @@ export default async function AssistantLeadsPage({
               {l.topics.map((t) => caption[t] || t).join(" · ")} · {l.turnCount}{" "}
               {tr ? "mesaj ·" : "messages ·"}{" "}
               {l.tone.startsWith("Tense")
-                ? (tr ? "Gergin" : "Tense")
+                ? tr
+                  ? "Gergin"
+                  : "Tense"
                 : l.tone.startsWith("Courteous")
-                  ? (tr ? "Nazik" : "Courteous")
-                  : (tr ? "Nötr" : "Neutral")}{" "}
+                  ? tr
+                    ? "Nazik"
+                    : "Courteous"
+                  : tr
+                    ? "Nötr"
+                    : "Neutral"}{" "}
               {tr ? "üslup" : "tone"}
             </p>
           </article>

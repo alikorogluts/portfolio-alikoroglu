@@ -159,3 +159,25 @@ for(const trigger of catalog){
  assert.equal(routeQuestion({...edited,routes:[]},trigger).action,"auto",trigger);
 }
 console.log("Public reply, usage history and built-in rule override checks passed");
+
+import {missedTopic,checkAnswer,stageOf} from "../lib/ai/insights";
+assert.equal(missedTopic("Restoranım için rezervasyon"),"booking");
+assert.equal(missedTopic("Private: do not store"),undefined);
+assert.equal(missedTopic("Please contact user@example.com"),undefined);
+assert.equal(missedTopic("unknown synthetic text"),"other");
+assert.equal(stageOf("lost"),"lost");
+assert.equal(stageOf("__proto__"),"new");
+assert.equal(checkAnswer("TruvaLens ne işe yarıyor?","Deepfake tespiti"),true);
+assert.equal(checkAnswer("TruvaLens ne işe yarıyor?","Ali ile görüşün."),false);
+const overview=historySeries("2026-04-01",[
+ {key:"stats:2026-04-01:visits",count:8},
+ {key:"stats:2026-04-01:project:Example: Demo",count:6},
+ {key:"stats:2026-04-01:project:Second",count:3},
+ {key:"stats:2026-04-01:miss:booking:unknown",count:4},
+ {key:"stats:2026-03-31:miss:other:limit",count:2},
+]).at(-1)!;
+assert.equal(overview.views,9);
+assert.equal(overview.visits,8);
+assert.equal(overview.unanswered,4);
+assert.equal(overview.projects["Example: Demo"],6);
+console.log("Anonymous topic, quality reference and chart aggregation checks passed");

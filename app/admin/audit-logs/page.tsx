@@ -51,7 +51,7 @@ export default async function AuditLogsPage({ searchParams }: AuditLogsPageProps
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
-      include: {
+      select: {id:true,action:true,entityType:true,summary:true,createdAt:true,
         user: {
           select: { email: true },
         },
