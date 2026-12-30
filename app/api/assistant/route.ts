@@ -427,7 +427,7 @@ export async function POST(request: NextRequest) {
     const key = createHash("sha256")
       .update(
         JSON.stringify([
-          "intent-v3",
+          "intent-v4",
           provider,
           process.env.GEMINI_MODEL,
           approved,
@@ -512,7 +512,8 @@ export async function POST(request: NextRequest) {
     }
     const answer =
       typeof result.answer === "string" ? result.answer.trim() : "";
-    if (!isSafeOutput(answer) || restricted(config.rules, answer)) {
+    const deniesPublishedProject=project && projectReply && /(?:proje.{0,32}(?:bulunmuyor|mevcut degil|yer almiyor|yoktur)|no (?:such )?project|(?:could not|cannot|couldn.t|can.t) find.{0,40}project)/i.test(plain(answer));
+    if (deniesPublishedProject || !isSafeOutput(answer) || restricted(config.rules, answer)) {
       missed = missedTopic(question);
       await countMetric("filtered");
       const fallback = projectReply?.answer || (await guide(destination, !en));

@@ -1,4 +1,4 @@
-import { findEntityCandidates, normalizeUserQuery, toSearchKey } from "./normalize-user-query";
+import { projectIdentity,findEntityCandidates, normalizeUserQuery, toSearchKey } from "./normalize-user-query";
 import type { PortfolioEntity } from "./portfolio-entities";
 
 export type AssistantLanguage = "tr" | "en";
@@ -174,6 +174,7 @@ export function buildAssistantContext(question: string, input: AssistantContextI
     .slice(0, 6)
     .map(({ project }) => ({
       title: project.name,
+      alsoKnownAs: projectIdentity(project)!==project.name?projectIdentity(project):undefined,
       label: project.label,
       description: (project.description || project.spotlightDescription || "").slice(0,320),
       stack: project.stack,

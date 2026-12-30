@@ -1,4 +1,4 @@
-import { findEntityCandidates } from "./normalize-user-query";
+import { findEntityCandidates,projectIdentity } from "./normalize-user-query";
 import { plain, sectionFor } from "./conversation";
 import { isSafeOutput } from "./assistant-policy";
 import type { PublicProject } from "@/lib/portfolio-data";
@@ -10,15 +10,15 @@ export function publicQuestion(input:string, projects:PublicProject[], selected:
   const q=key(input);
   const has=(s:string)=>!!key(s) && (" "+q+" ").includes(" "+key(s)+" ");
   const published=projects.filter(p=>p.isPublished!==false && p.name.length<=65 && isSafeOutput(p.name));
-  const entities=findEntityCandidates(input);
+  const entities=findEntityCandidates(q);
   const aliases=entities.filter(e=>e.category==="project").map(e=>key(e.canonical));
-  const named=published.filter(p=>aliases.includes(key(p.name))||has(p.name)||has(key(p.name).replaceAll(" ",""))||(p.slug&&has(p.slug)))
+  const named=published.filter(p=>aliases.includes(key(projectIdentity(p)))||has(p.name)||has(key(p.name).replaceAll(" ",""))||(p.slug&&has(p.slug)))
     .sort((a,b)=>b.name.length-a.name.length).slice(0,2);
   const follow=/^(?:(?:peki|ya|and|what about) )?(?:orada|burada|bunda|bunu|bu proj\w*|bu uygulama\w*|bunun|neden|nasil|ne ise|hangi|daha|ayrinti\w*|detay\w*|devam|mimari\w*|teknoloji\w*|how|why|which|what|tell me more|more details|it|its|this project)\b/.test(q);
   const active=published.find(p=>p.name===selected);
   const area=sectionFor(input);
   if(!named.length && active && follow && !/staj|deneyim|ali\b|projeler|projects|internship|experience/.test(q)) named.push(active);
-  const titles=named.map(p=>p.name);
+  const titles=named.map(p=>projectIdentity(p)===p.name?p.name:projectIdentity(p)+" ("+p.name+")");
   const stack=[...new Set([...tools.filter(has),...entities.filter(e=>e.category!=="project").map(e=>e.canonical)])].filter(t=>!tools.some(longer=>longer!==t&&has(longer)&&key(longer).includes(key(t)))).slice(0,3);
   const topics=[
     [/backend|back end/,"backend"],[/frontend|front end/,"frontend"],[/full stack|fullstack/,"full-stack"],
@@ -54,5 +54,5 @@ export function publicQuestion(input:string, projects:PublicProject[], selected:
     :area==="profile"||/\bali(?:nin|yi)?\b.*(?:yapar|tanit|anlat|developer|yazilim|hakkinda|bilgi|kariyer|calis|kim|does|about|background)/.test(q)?"Ali'nin profesyonel profilini anlat":"");
   if(!subject)return;
   if(!spoken&&!availability&&!titles.length&&!focus&&!employer&&!prior&&!area&&!/ali|tecrube|mezun|egitim|universite|okudu|graduat|education|degree|school|programlama|hangi dil|beceri|uzman|yazilim|is ariyor|work experience|projct/.test(q))return;
-  return {question:[subject,focus,detail].filter(Boolean).join(" — "),project:titles.length===1?titles[0]:undefined};
+  return {question:[subject,focus,detail].filter(Boolean).join(" — "),project:titles.length===1?named[0].name:undefined};
 }

@@ -1,3 +1,4 @@
+import {findEntityCandidates,projectIdentity} from "./normalize-user-query";
 import type { PublicProject } from "@/lib/portfolio-data";
 import { isSafeOutput, sanitizeContext } from "./assistant-policy";
 import { plain } from "./conversation";
@@ -14,6 +15,7 @@ function clean(value?: string) {
 function turkishSummary(value: string) {
   if (/[çğıöşü]|\b(?:icin|olarak|ile|uygulama|sistemi)\b/i.test(value)) return value;
   const descriptions: [RegExp,string][] = [
+    [/deepfake detection/i,"Görsellerde deepfake ve manipülasyon izlerini tespit etmek için geliştirilen bir platform."],
     [/image analysis platform/i,"Görselleri analiz eden bir platform."],
     [/messaging and file sharing/i,"Mesajlaşmayı ve dosya paylaşımını destekleyen bir uygulama."],
     [/habit tracking/i,"Günlük alışkanlıkları takip etmeye yarayan bir uygulama."],
@@ -27,9 +29,10 @@ function turkishSummary(value: string) {
 export function projectGuide(question: string, selection: unknown, projects: PublicProject[], tr: boolean) {
   const q = words(question);
   const available = projects.filter(p => p.isPublished !== false && clean(p.name) === p.name && p.name);
+  const aliases=findEntityCandidates(q).filter(e=>e.category==="project").map(e=>e.canonical);
   const mentions = available.filter(p => {
     const title = words(p.name);
-    return title && [title, title.replaceAll(" ", ""), words(p.slug || "")].some(key =>
+    return aliases.includes(projectIdentity(p))||title && [title, title.replaceAll(" ", ""), words(p.slug || "")].some(key =>
       key && (" " + q + " ").includes(" " + key + " "));
   }).sort((a,b) => b.name.length - a.name.length);
   const named = mentions.filter(p => !mentions.some(other =>
@@ -59,7 +62,8 @@ export function projectGuide(question: string, selection: unknown, projects: Pub
     const extra = tr ? turkishSummary(clean(p.spotlightDescription)) : clean(p.spotlightDescription);
     const facts = named.length > 1 ? [summary, tech] : stack ? [tech] :
       details ? [extra || summary, tech, tr ? "" : clean(p.metric)] : [summary || tech];
-    return p.name + "\n" + (facts.filter(Boolean).join("\n") ||
+    const display=projectIdentity(p)===p.name?p.name:projectIdentity(p)+" ("+p.name+")";
+    return display + "\n" + (facts.filter(Boolean).join("\n") ||
       (tr ? "Bu bilgi proje kartında henüz yer almıyor." : "This detail isn’t listed on the project card yet."));
   };
   if (named.length > 1) {

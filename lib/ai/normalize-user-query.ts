@@ -60,3 +60,10 @@ export function findEntityCandidates(input: string): PortfolioEntity[] {
     }),
   );
 }
+
+// Keep the published card name for navigation, and use its reviewed identity for retrieval.
+export function projectIdentity(project:{name:string;spotlightTitle?:string;slug?:string}){
+ const keys=[project.name,project.spotlightTitle,project.slug].filter((v):v is string=>!!v).map(v=>toSearchKey(v).replace(/[-_ ]/g,""));
+ return PORTFOLIO_ENTITIES.find(entity=>entity.category==="project"&&
+ [entity.canonical,...entity.aliases].some(alias=>keys.includes(toSearchKey(alias).replace(/[-_ ]/g,""))))?.canonical??project.name;
+}

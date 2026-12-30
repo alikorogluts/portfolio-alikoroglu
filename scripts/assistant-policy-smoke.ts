@@ -181,3 +181,12 @@ assert.equal(overview.visits,8);
 assert.equal(overview.unanswered,4);
 assert.equal(overview.projects["Example: Demo"],6);
 console.log("Anonymous topic, quality reference and chart aggregation checks passed");
+
+const renamedCard={...cards[0],name:"DeepSecure",description:"Distributed deepfake detection platform"};
+for(const q of ["TruvaLens ne işe yarıyor?","TruvaLens'in mimarisi nasıl?","DeepSecure nedir?"]){
+ const match=publicQuestion(q,[renamedCard],"");
+ assert.equal(match?.project,"DeepSecure");
+ assert.match(match?.question||"",/TruvaLens \(DeepSecure\)/);
+ assert.match(projectGuide(q,"",[renamedCard],true)?.answer||"",/deepfake/);
+}
+assert.equal(projectGuide("TruvaLens nedir?","",[{...renamedCard,isPublished:false}],true),undefined);
